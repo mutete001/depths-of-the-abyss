@@ -1,0 +1,1463 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="海淵之底 Depths of the Abyss｜深海恐怖・女性向 AI 角色扮演世界觀">
+<link rel="icon" href="img/porthole.webp">
+<title>海淵之底</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&family=Share+Tech+Mono&display=swap">
+<style>
+/* Layout: one long dive. Each zone is a depth band whose ground darkens from fog to black; a fixed sonar HUD reads the depth. */
+:root{
+  --fog:#e4eae8; --fog2:#a9c3c7;
+  --ink:#16252b; --ink2:#3d555d;
+  --bone:#d6ecef; --dim:#86a9b3;
+  --sonar:#5fe1d6; --lamp:#ffb45c; --blood:#d2564a; --pearl:#e9c9ff;
+  --abyss:#010306;
+  --f-disp:"Noto Serif TC","Songti TC","PMingLiU",serif;
+  --f-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  --f-mono:"Share Tech Mono","Courier New",ui-monospace,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--abyss);color:var(--bone);font-family:var(--f-body);font-size:16px;line-height:1.85;overflow-x:hidden}
+h1,h2,h3{font-family:var(--f-disp);text-wrap:balance;margin:0}
+p{margin:0}
+img{max-width:100%;display:block}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--sonar);outline-offset:3px}
+
+/* ---------- fixed layers ---------- */
+#watchers{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+#bubbles{position:fixed;inset:0;z-index:4;pointer-events:none;width:100%;height:100%}
+.zone{position:relative}
+.inner{position:relative;z-index:2;max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* ---------- HUD ---------- */
+.hud{position:fixed;z-index:20;top:calc(12px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));
+  display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;
+  background:#04121bcc;border:1px solid #1d4a5e;box-shadow:0 0 0 3px #0a182280,inset 0 0 18px #000a;backdrop-filter:blur(6px);
+  font-family:var(--f-mono);color:#cfe9ee;font-size:12px;line-height:1.35;letter-spacing:.06em}
+.hud::after{content:"";position:absolute;inset:0;border-radius:12px;pointer-events:none;background:repeating-linear-gradient(0deg,#0000 0 2px,#00000030 2px 3px)}
+.radar{position:relative;width:54px;height:54px;border-radius:50%;flex:none;
+  background:radial-gradient(circle,#0e3a3f 0 1px,#0000 2px),repeating-radial-gradient(circle,#0000 0 8px,#5fe1d633 8px 9px),#03171c;border:1px solid #2b6f72;overflow:hidden}
+.radar::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,#5fe1d6aa,#5fe1d600 70deg,#0000);animation:sweep 3.2s linear infinite}
+.radar i{position:absolute;inset:50%;width:0;height:0;border-radius:50%;border:1px solid var(--sonar);opacity:0}
+.radar.ping i{animation:ring 1.6s ease-out}
+.radar b{position:absolute;width:4px;height:4px;border-radius:50%;background:var(--blood);box-shadow:0 0 6px var(--blood);opacity:0;transition:opacity .6s}
+@keyframes sweep{to{transform:rotate(360deg)}}
+@keyframes ring{0%{inset:50%;opacity:1}100%{inset:-10%;opacity:0}}
+.hud .rd{display:grid;grid-template-columns:auto auto;column-gap:10px;font-variant-numeric:tabular-nums}
+.hud .rd span{color:#7fa6b3;font-size:10px;letter-spacing:.18em}
+.hud .rd strong{color:var(--sonar);font-weight:400;text-shadow:0 0 6px #5fe1d677;text-align:right}
+.hud .layer{grid-column:1/-1;color:#e9fbff;font-family:var(--f-body);font-size:12px;letter-spacing:.2em;margin-top:2px}
+.bgm{display:flex;align-items:center;gap:6px;cursor:pointer;background:#0b2230;border:1px solid #2b6f72;border-radius:8px;padding:7px 9px;color:var(--sonar);font-family:var(--f-mono);font-size:11px;letter-spacing:.14em}
+.bgm:hover{background:#0f3040}
+.bgm .eq{display:flex;gap:2px;align-items:flex-end;height:12px}
+.bgm .eq i{width:2px;height:3px;background:currentColor}
+.bgm[aria-pressed="true"] .eq i{animation:eq 1s ease-in-out infinite}
+.bgm[aria-pressed="true"] .eq i:nth-child(2){animation-delay:-.3s}
+.bgm[aria-pressed="true"] .eq i:nth-child(3){animation-delay:-.6s}
+@keyframes eq{50%{height:12px}}
+
+/* depth rail */
+.rail{position:fixed;z-index:20;left:max(14px,env(safe-area-inset-left,0px));top:50%;transform:translateY(-50%);height:min(60vh,520px);width:44px;font-family:var(--f-mono);font-size:10px;letter-spacing:.1em}
+.rail::before{content:"";position:absolute;left:6px;top:0;bottom:0;width:1px;background:linear-gradient(#8fb3ba,#2b6f72 40%,#4a1f2a)}
+.rail a{position:absolute;left:0;display:flex;align-items:center;gap:6px;color:#86a9b3;text-decoration:none;white-space:nowrap;transform:translateY(-50%)}
+.rail a::before{content:"";width:13px;height:1px;background:currentColor}
+.rail a span{opacity:0;transition:opacity .3s;background:#04121bcc;padding:1px 5px;border-radius:3px}
+.rail a:hover span,.rail a.on span{opacity:1}
+.rail a.on{color:var(--sonar)}
+.rail .mk{position:absolute;left:2px;width:9px;height:9px;border-radius:50%;background:var(--sonar);box-shadow:0 0 10px var(--sonar);transform:translateY(-50%);transition:top .25s linear}
+
+/* ---------- hero ---------- */
+.hero{position:relative;min-height:min(92vh,860px);display:grid;place-items:center;overflow:hidden;background:#0c3440}
+.hero>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:18% 50%;animation:pan 60s ease-in-out infinite alternate}
+@keyframes pan{0%{object-position:12% 50%;transform:scale(1.04)}100%{object-position:88% 50%;transform:scale(1.1)}}
+.hero::before{content:"";position:absolute;inset:0;z-index:1;background:radial-gradient(60% 55% at 50% 48%,#02101866,#0000 70%),linear-gradient(180deg,#e4eae822 0%,#0000 30%,#03101877 78%,#e4eae8 100%)}
+.hero .inner{text-align:center;padding-block:120px 140px}
+.logo{display:block;filter:drop-shadow(0 12px 30px #000a)}
+@keyframes bob{50%{transform:translateY(-8px)}}
+.hero .tag{margin:18px auto 0;max-width:34em;color:#f1fbfc;font-size:clamp(15px,2.2vw,18px);text-shadow:0 2px 10px #000,0 0 2px #000}
+.hero .langs{font-family:var(--f-mono);letter-spacing:.3em;color:#cfe9ee;font-size:12px;margin-top:10px;text-shadow:0 1px 6px #000}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:28px}
+.btn{cursor:pointer;border-radius:999px;padding:12px 22px;font-family:var(--f-body);font-weight:700;letter-spacing:.14em;font-size:15px;border:1px solid #5fe1d6;background:#062830d9;color:#e9fbff;box-shadow:0 0 18px #5fe1d655;text-decoration:none;transition:.2s}
+.btn:hover{background:#0b3c46;box-shadow:0 0 26px #5fe1d699}
+.btn.ghost{background:#0006;border-color:#cfe9ee66;box-shadow:none}
+
+/* ---------- zones ---------- */
+.zone{padding-block:96px 110px}
+.z-harbor{background:linear-gradient(180deg,var(--fog) 0%,#d4dfdf 55%,var(--fog2) 100%);color:var(--ink)}
+.z-sub{background:linear-gradient(180deg,var(--fog2) 0%,#4f97a4 9%,#2c7684 40%,#1b5868 100%)}
+.z-shallow{background:linear-gradient(180deg,#1b5868,#12404f)}
+.z-twilight{background:linear-gradient(180deg,#12404f,#0a2333)}
+.z-midnight{background:linear-gradient(180deg,#0a2333,#040c14)}
+.z-abyssal{background:linear-gradient(180deg,#040c14,#020509)}
+.z-palace{background:radial-gradient(70% 40% at 50% 30%,#2a1438aa,#0000 70%),radial-gradient(60% 30% at 50% 75%,#3a2a0c66,#0000 70%),linear-gradient(180deg,#020509,#05040a 50%,#020408)}
+.z-void{background:linear-gradient(180deg,#020408,#000);padding-block:120px 160px}
+
+/* light rays at the surface */
+.z-sub::before,.z-shallow::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.35;
+  background:repeating-linear-gradient(100deg,#0000 0 60px,#ffffff22 60px 90px,#0000 90px 170px);mask:linear-gradient(#000,#0000 60%);-webkit-mask:linear-gradient(#000,#0000 60%);animation:rays 14s ease-in-out infinite alternate}
+.z-shallow::before{opacity:.18}
+@keyframes rays{to{background-position:220px 0}}
+/* waterline */
+.waterline{position:absolute;left:0;right:0;width:100%;top:-1px;height:70px;z-index:1;pointer-events:none}
+
+.zhead{display:grid;gap:10px;margin-bottom:44px;max-width:44em}
+.depth{font-family:var(--f-mono);font-size:13px;letter-spacing:.24em;color:var(--sonar);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.z-harbor .depth{color:#2b6f72}
+.depth::before{content:"▼"}
+.zhead h2{font-size:clamp(34px,6vw,60px);font-weight:900;line-height:1.15;letter-spacing:.04em}
+.zhead h2 small{display:block;font-family:var(--f-mono);font-weight:400;font-size:13px;letter-spacing:.4em;color:var(--dim);margin-top:6px}
+.z-harbor .zhead h2 small{color:var(--ink2)}
+.z-sub .zhead h2 small,.z-sub .zhead p{color:#e2f3f5}.z-sub .depth{color:#bff7f1}
+.zhead p{font-size:17px;color:#bcd6db;max-width:36em}
+.z-harbor .zhead p{color:var(--ink2)}
+
+/* scenes: alternating log rows, image and text trade sides */
+.scenes{display:flex;flex-direction:column;gap:clamp(56px,8vw,110px)}
+.scene{margin:0;position:relative;min-width:0;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,56px);align-items:center}
+.scene:nth-child(even) button{order:2}
+.scene button{all:unset;cursor:pointer;display:block;position:relative;overflow:hidden;aspect-ratio:3/2;max-width:100%;background:#0a1a22;
+  border-radius:3px;box-shadow:0 30px 60px -20px #000b,0 0 0 1px #ffffff14;transition:box-shadow .6s}
+.scene button:focus-visible{outline:2px solid var(--sonar);outline-offset:4px}
+.scene img{position:absolute;left:0;top:-9%;width:100%;height:118%;object-fit:cover;transform:translate3d(0,var(--py,0px),0) scale(var(--sc,1));transition:transform 1.4s cubic-bezier(.2,.7,.2,1),filter .8s;will-change:transform}
+.scene button::after{content:"";position:absolute;inset:0;z-index:3;background:radial-gradient(130% 100% at 50% 40%,#0000 55%,#000a 100%);pointer-events:none}
+.scene button .tick{position:absolute;z-index:4;inset:10px;pointer-events:none;opacity:.55;transition:opacity .5s,inset .5s;
+  background:linear-gradient(var(--sonar),var(--sonar)) 0 0/14px 1px,linear-gradient(var(--sonar),var(--sonar)) 0 0/1px 14px,
+  linear-gradient(var(--sonar),var(--sonar)) 100% 100%/14px 1px,linear-gradient(var(--sonar),var(--sonar)) 100% 100%/1px 14px;background-repeat:no-repeat}
+.scene .caustic{position:absolute;inset:-20%;z-index:2;pointer-events:none;opacity:0;mix-blend-mode:screen;transition:opacity .8s;
+  background:radial-gradient(ellipse 18% 9% at 20% 30%,#9ff5ff70,#0000 70%),radial-gradient(ellipse 14% 8% at 70% 20%,#c8fbff60,#0000 70%),
+   radial-gradient(ellipse 20% 10% at 45% 70%,#8ee9ff55,#0000 70%),radial-gradient(ellipse 12% 7% at 85% 65%,#b5f7ff50,#0000 70%),
+   linear-gradient(180deg,#5fe1d622,#0000 50%);
+  animation:caustic 7s ease-in-out infinite alternate}
+@keyframes caustic{0%{transform:translate(0,0)}50%{transform:translate(4%,3%)}100%{transform:translate(-3%,5%)}}
+.scene .ripple{position:absolute;z-index:4;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;pointer-events:none;
+  border:1px solid #d8fbffcc;box-shadow:0 0 12px #9ff5ff88,inset 0 0 8px #9ff5ff66;animation:ripple 1.6s cubic-bezier(.1,.6,.3,1) forwards}
+@keyframes ripple{to{transform:scale(18);opacity:0;border-width:.3px}}
+.scene button:hover,.scene button:focus-visible{box-shadow:0 40px 80px -20px #000d,0 0 0 1px #5fe1d655,0 0 40px #5fe1d633}
+.scene button:hover img,.scene button:focus-visible img{--sc:1.06;filter:url(#water) saturate(1.15) brightness(1.05)}
+.scene button:hover .caustic,.scene button:focus-visible .caustic{opacity:1}
+.scene button:hover .tick{opacity:1;inset:16px}
+.scene figcaption{display:grid;gap:12px;align-content:center;max-width:26em}
+.scene:nth-child(even) figcaption{justify-self:end}
+.scene figcaption::before{content:"";width:56px;height:1px;background:var(--sonar);box-shadow:0 0 8px var(--sonar)}
+.scene h3{font-size:clamp(24px,3vw,34px);font-weight:900;letter-spacing:.1em;display:grid;gap:4px}
+.scene h3 em{font-style:normal;font-family:var(--f-mono);font-size:11px;letter-spacing:.3em;color:var(--sonar);font-weight:400;order:-1}
+.scene p{font-size:16px;color:#b5d0d5;line-height:1.9}
+.z-harbor .scene h3{color:var(--ink)}.z-harbor .scene p{color:var(--ink2)}
+.z-harbor .scene h3 em{color:#2b6f72}.z-harbor .scene figcaption::before{background:#2b6f72;box-shadow:none}
+.z-palace .scene figcaption::before{background:var(--pearl);box-shadow:0 0 8px var(--pearl)}
+.z-midnight .scene img,.z-abyssal .scene img{filter:brightness(.85)}
+@media (max-width:760px){
+  .scene{grid-template-columns:1fr;gap:18px}
+  .scene:nth-child(even) button{order:0}
+  .scene:nth-child(even) figcaption{justify-self:start}
+}
+
+
+/* submarine diagram */
+.subdiag{margin-top:clamp(56px,8vw,100px);background:#04161ee6;border:1px solid #2b6f72;border-radius:14px;padding:18px clamp(14px,3vw,28px) 24px;box-shadow:0 0 0 3px #0a182280,inset 0 0 40px #000a;position:relative;overflow:hidden}
+.subdiag::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#0000 0 2px,#00000026 2px 3px)}
+.sdhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-family:var(--f-mono);font-size:12px;letter-spacing:.22em;color:#7fa6b3;border-bottom:1px dashed #1d4a5e;padding-bottom:10px}
+.sdhead span:first-child{color:var(--sonar);font-family:var(--f-body);font-weight:700}
+.subdiag svg{display:block;width:100%;height:auto;margin:10px 0 6px;color:#5fe1d6}
+.subdiag .part{color:#7fc9c4;transition:color .3s,filter .3s}
+.subdiag.hl-1 .p1,.subdiag.hl-2 .p2,.subdiag.hl-3 .p3,.subdiag.hl-4 .p4,.subdiag.hl-5 .p5{color:#e9fffd;filter:drop-shadow(0 0 6px #5fe1d6)}
+.callouts path{fill:none;stroke:#5fe1d6aa;stroke-width:1.5}
+.callouts circle{fill:#04161e;stroke:#5fe1d6;stroke-width:1.5}
+.callouts text{fill:#5fe1d6}
+.callouts g{transition:opacity .3s}
+.subdiag[class*="hl-"] .callouts g{opacity:.3}
+.subdiag.hl-1 .callouts [data-p="1"],.subdiag.hl-2 .callouts [data-p="2"],.subdiag.hl-3 .callouts [data-p="3"],.subdiag.hl-4 .callouts [data-p="4"],.subdiag.hl-5 .callouts [data-p="5"]{opacity:1}
+.prop{transform-origin:100px 210px;animation:prop .35s linear infinite}
+@keyframes prop{50%{transform:scaleY(.35)}}
+.pbub circle{animation:pb 2.4s linear infinite}.pbub circle:nth-child(2){animation-delay:-.8s}.pbub circle:nth-child(3){animation-delay:-1.6s}
+@keyframes pb{0%{transform:translate(0,0);opacity:0}20%{opacity:1}100%{transform:translate(-30px,-40px);opacity:0}}
+.cone{animation:cone 4s ease-in-out infinite}@keyframes cone{50%{opacity:.6}53%{opacity:.25}56%{opacity:.7}}
+.sping{transform-box:fill-box;transform-origin:center;animation:sping 3s ease-out infinite}@keyframes sping{0%{transform:scale(1);opacity:1}100%{transform:scale(9);opacity:0}}
+.zap{stroke:#9ff5ff;animation:zap 2.2s steps(1) infinite}@keyframes zap{0%,100%{opacity:0}10%,14%{opacity:1}12%{opacity:.2}}
+.sdlegend{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
+.sdlegend li{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid #163b4b;border-radius:8px;background:#071824;cursor:default;transition:border-color .3s,background .3s;min-width:0}
+.sdlegend li:hover,.sdlegend li.on{border-color:#5fe1d6;background:#0a2530}
+.sdlegend b{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1px solid var(--sonar);color:var(--sonar);font-family:var(--f-mono);font-weight:400}
+.sdlegend h4{margin:0 0 4px;font-size:17px;color:#e9fbff;letter-spacing:.1em;display:grid}
+.sdlegend h4 span{font-family:var(--f-mono);font-weight:400;font-size:12px;color:var(--sonar);letter-spacing:.08em}
+.sdlegend p{font-size:13.5px;line-height:1.7;color:#a9c6cc}
+
+/* custom cursor: sonar reticle with trailing bubbles */
+@media (pointer:fine){
+  html.cc,html.cc *{cursor:none!important}
+}
+#cur{position:fixed;left:0;top:0;z-index:60;pointer-events:none;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;
+  border:1.5px solid #5fe1d6;box-shadow:0 0 10px #5fe1d688,inset 0 0 6px #5fe1d644;transition:width .25s,height .25s,margin .25s,border-color .25s;display:none}
+#cur::before,#cur::after{content:"";position:absolute;background:#5fe1d6}
+#cur::before{left:50%;top:-6px;bottom:-6px;width:1px;transform:translateX(-50%);-webkit-mask:linear-gradient(#000 0 7px,#0000 7px calc(100% - 7px),#000 0);mask:linear-gradient(#000 0 7px,#0000 7px calc(100% - 7px),#000 0)}
+#cur::after{top:50%;left:-6px;right:-6px;height:1px;transform:translateY(-50%);-webkit-mask:linear-gradient(90deg,#000 0 7px,#0000 7px calc(100% - 7px),#000 0);mask:linear-gradient(90deg,#000 0 7px,#0000 7px calc(100% - 7px),#000 0)}
+#cur i{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#e9fffd;box-shadow:0 0 6px #5fe1d6}
+html.cc #cur{display:block}
+#cur.hot{width:46px;height:46px;margin:-23px 0 0 -23px;border-color:#ffb45c;box-shadow:0 0 14px #ffb45c88}
+#cur.dark{border-color:#2b6f72;box-shadow:none}#cur.dark::before,#cur.dark::after{background:#2b6f72}#cur.dark i{background:#2b6f72;box-shadow:none}
+.cb{position:fixed;z-index:59;pointer-events:none;border-radius:50%;border:1px solid #d8fbffcc;background:radial-gradient(circle at 35% 35%,#ffffffaa,#9ff5ff22 60%,#0000);animation:cb 1.1s ease-out forwards}
+.cb.dark{border-color:#2b6f72aa;background:radial-gradient(circle at 35% 35%,#ffffffcc,#2b6f7222 60%,#0000)}
+@keyframes cb{to{transform:translate(var(--dx),-46px) scale(.4);opacity:0}}
+
+
+/* haunted ascent: after passing the abyss, scrolling up is resisted */
+#haunt{position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden}
+#noise{position:fixed;inset:-50%;z-index:39;pointer-events:none;opacity:0;transition:opacity .5s;mix-blend-mode:screen;animation:noise .25s steps(4) infinite}
+#noise.on{opacity:.16}
+@keyframes noise{0%{transform:translate(0,0)}25%{transform:translate(-7%,4%)}50%{transform:translate(5%,-6%)}75%{transform:translate(-3%,-2%)}100%{transform:translate(6%,5%)}}
+#rgbveil{position:fixed;inset:0;z-index:38;pointer-events:none;opacity:0;transition:opacity .4s;
+  background:radial-gradient(120% 90% at 50% 50%,#0000 45%,#5a000088 100%),repeating-linear-gradient(0deg,#0000 0 3px,#ff00000d 3px 4px)}
+#rgbveil.on{opacity:1;animation:veil .18s steps(2) infinite}
+@keyframes veil{50%{transform:translateX(2px)}}
+.plea{position:absolute;font-family:var(--f-disp);font-weight:900;color:#ff2b2b;white-space:nowrap;letter-spacing:.12em;
+  text-shadow:-2px 0 #00e5ffaa,2px 0 #ff00c8aa,0 0 14px #ff000099;animation:ghost 1.8s steps(1) forwards, jit .12s steps(2) infinite;opacity:0}
+.plea::before,.plea::after{content:attr(data-t);position:absolute;left:0;top:0;width:100%;overflow:hidden}
+.plea::before{color:#00e5ff66;transform:translate(-4px,0);clip-path:inset(10% 0 55% 0);animation:slice 0.3s steps(2) infinite}
+.plea::after{color:#ff00c866;transform:translate(4px,0);clip-path:inset(60% 0 8% 0);animation:slice 0.25s steps(2) infinite reverse}
+@keyframes ghost{0%{opacity:0}6%{opacity:1}9%{opacity:.2}12%{opacity:1}70%{opacity:1}74%{opacity:.1}78%{opacity:.8}100%{opacity:0}}
+@keyframes jit{0%{transform:translate(0,0) rotate(var(--r))}50%{transform:translate(var(--jx),1px) rotate(var(--r))}}
+@keyframes slice{0%{clip-path:inset(10% 0 55% 0)}50%{clip-path:inset(45% 0 20% 0)}}
+/* red sonar */
+.hud{transition:border-color .6s,box-shadow .6s,background .6s}
+.hud.red{border-color:#7a1d1d;background:#1a0406dd;box-shadow:0 0 0 3px #2a080a80,0 0 26px #ff000044,inset 0 0 18px #000a;color:#ffd0d0;animation:hudshake .3s steps(2) infinite}
+@keyframes hudshake{50%{transform:translate(1px,-1px)}}
+.hud.red .radar{background:radial-gradient(circle,#3f0e0e 0 1px,#0000 2px),repeating-radial-gradient(circle,#0000 0 8px,#ff3b3b33 8px 9px),#1c0304;border-color:#8a2020}
+.hud.red .radar::before{background:conic-gradient(from 0deg,#ff3b3bcc,#ff3b3b00 70deg,#0000);animation-duration:1.2s}
+.hud.red .radar i{border-color:#ff3b3b}
+.hud.red .rd span{color:#c97a7a}
+.hud.red .rd strong{color:#ff4a4a;text-shadow:-1px 0 #00e5ff88,1px 0 #ff00c888,0 0 6px #ff000099}
+.hud.red .layer{color:#ff6a6a}
+.hud.red .bgm{color:#ff4a4a;border-color:#8a2020;background:#2a0608}
+
+
+/* HUD extras */
+.hbtns{display:grid;gap:6px}
+.hud .rd strong.warn{color:var(--lamp);text-shadow:0 0 6px #ffb45c88}
+.hud .rd strong.crit{color:#ff5a5a;animation:blinkt 1s steps(1) infinite}
+/* radio */
+.radio{position:fixed;z-index:21;top:calc(132px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));width:min(320px,calc(100vw - 24px));
+  padding:12px 14px 14px;border-radius:12px;background:#04121bf2;border:1px solid #1d4a5e;box-shadow:0 0 0 3px #0a182280,inset 0 0 18px #000a;font-family:var(--f-mono);color:#cfe9ee}
+.rhead{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.22em;color:#7fa6b3}
+.rhead button{background:none;border:1px solid #2b6f72;color:var(--sonar);border-radius:6px;width:26px;height:26px;cursor:pointer}
+.rfreq{display:flex;align-items:baseline;gap:6px;margin:6px 0 4px}
+.rfreq strong{font-size:34px;font-weight:400;color:var(--sonar);text-shadow:0 0 10px #5fe1d688;font-variant-numeric:tabular-nums}
+.rfreq span{font-size:12px;color:#7fa6b3}
+.rsig{margin-left:auto;display:flex;gap:3px;align-items:flex-end;height:18px}
+.rsig i{width:4px;background:#1d4a5e}.rsig i:nth-child(1){height:20%}.rsig i:nth-child(2){height:40%}.rsig i:nth-child(3){height:60%}.rsig i:nth-child(4){height:80%}.rsig i:nth-child(5){height:100%}
+.rsig i.on{background:var(--sonar);box-shadow:0 0 6px var(--sonar)}
+#dial{width:100%;accent-color:#5fe1d6;margin:6px 0 0}
+.rscale{display:flex;justify-content:space-between;font-size:10px;color:#4f7684;padding:0 4px}
+.rsub{margin-top:10px;min-height:66px;padding:10px;border:1px dashed #1d4a5e;border-radius:8px;font-family:var(--f-body);font-size:14px;line-height:1.7;color:#d6ecef;background:#020b10}
+.rsub.noise{color:#4f7684;font-family:var(--f-mono);letter-spacing:.1em}
+.rsub.red{color:#ff5a5a;text-shadow:-1px 0 #00e5ff88,1px 0 #ff00c888}
+.rhint{margin-top:8px;font-size:11px;color:#4f7684;letter-spacing:.06em;font-family:var(--f-body)}
+@media (max-width:560px){.radio{top:auto;bottom:calc(150px + env(safe-area-inset-bottom,0px));left:max(12px,env(safe-area-inset-left,0px));right:auto;width:calc(100vw - 24px)}}
+/* toast */
+.toast{position:fixed;z-index:45;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:.4s;
+  background:#04121bf0;border:1px solid #5fe1d6;color:#e9fbff;padding:10px 18px;border-radius:999px;font-size:14px;letter-spacing:.06em;box-shadow:0 0 24px #5fe1d644;max-width:calc(100vw - 32px);text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:560px){.toast{bottom:calc(150px + env(safe-area-inset-bottom,0px))}}
+/* sonar click wave */
+.swave{position:fixed;z-index:3;pointer-events:none;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:1.5px solid #5fe1d6;box-shadow:0 0 18px #5fe1d688,inset 0 0 18px #5fe1d644;animation:swave 1.8s cubic-bezier(.15,.6,.3,1) forwards}
+.swave.b{animation-delay:.18s;opacity:0;border-width:1px}
+@keyframes swave{0%{transform:scale(1);opacity:1}100%{transform:scale(34);opacity:0}}
+/* hidden sonar contacts */
+.sig{position:absolute;z-index:1;pointer-events:none;opacity:0;transition:opacity 1.6s ease;color:#5fe1d6;font-family:var(--f-mono);font-size:12px;letter-spacing:.2em;text-align:center}
+.sig svg{display:block;width:100%;height:auto;filter:drop-shadow(0 0 6px #5fe1d6)}
+.sig svg *{fill:none;stroke:currentColor;stroke-width:2}
+.sig.lit{opacity:.9;transition:opacity .2s}
+.sig.red{color:#ff5a5a}
+/* loot */
+.loot{position:absolute;z-index:6;width:38px;height:38px;margin:-19px;border-radius:50%;cursor:pointer;border:none;padding:0;background:radial-gradient(circle,#fff8 0 2px,var(--lc) 3px,#0000 60%);
+  box-shadow:0 0 18px 4px var(--lc);opacity:.45;animation:loot 3.2s ease-in-out infinite}
+.loot::after{content:attr(data-name);position:absolute;left:50%;top:44px;transform:translateX(-50%);white-space:nowrap;font-family:var(--f-mono);font-size:11px;letter-spacing:.14em;color:#e9fbff;background:#04121bdd;padding:2px 8px;border-radius:4px;opacity:0;transition:opacity .3s}
+.loot.lit,.loot:hover,.loot:focus-visible{opacity:1;animation:none;transform:scale(1.2)}
+.loot.lit::after,.loot:hover::after,.loot:focus-visible::after{opacity:1}
+.loot.got{animation:got .9s forwards;pointer-events:none}
+@keyframes loot{50%{opacity:.85;transform:scale(1.15)}}
+@keyframes got{to{transform:translateY(-120px) scale(.2);opacity:0}}
+/* ledger */
+.ledger{width:min(560px,100%);text-align:left;background:#efe6d2;color:#2a2116;border-radius:4px;padding:20px 22px;box-shadow:0 20px 60px #000c;font-family:var(--f-body);transform:rotate(-.6deg);margin-top:20px;
+  background-image:repeating-linear-gradient(0deg,#0000 0 27px,#9c8a6a33 27px 28px)}
+.lhead{display:flex;justify-content:space-between;font-family:var(--f-disp);font-weight:900;font-size:20px;letter-spacing:.12em;border-bottom:2px solid #2a2116;padding-bottom:6px;margin-bottom:6px;flex-wrap:wrap;gap:8px}
+.lhead span:last-child{font-family:var(--f-mono);font-weight:400;font-size:12px;letter-spacing:.16em;color:#6b5a40;align-self:end}
+.ledger table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.ledger th{text-align:left;font-family:var(--f-mono);font-weight:400;font-size:11px;letter-spacing:.18em;color:#6b5a40;padding:6px 4px}
+.ledger td{padding:5px 4px;border-bottom:1px dotted #9c8a6a}
+.ledger td:last-child,.ledger th:last-child{text-align:right}
+.ledger td.empty{text-align:left;color:#6b5a40;font-size:13px}
+.ledger td.no{color:#a33}
+.ltotal{display:flex;justify-content:space-between;margin-top:10px;font-weight:700}
+.ltotal strong{font-family:var(--f-mono);font-size:18px;font-weight:400}
+.ltotal.debt{margin-top:4px;color:#8a2a1e}
+.lnote{margin-top:12px;font-family:var(--f-disp);font-size:15px;color:#3d3122}
+/* 深醉 effects */
+html.dr1 .zone>.inner{animation:sway 10s ease-in-out infinite}
+html.dr2 .zone>.inner{animation:sway2 6s ease-in-out infinite}
+html.dr2 .zone p{text-shadow:-1px 0 #ff00c844,1px 0 #00e5ff44}
+@keyframes sway{0%,100%{transform:none}50%{transform:translate(3px,1px) rotate(.12deg)}}
+@keyframes sway2{0%,100%{transform:none}30%{transform:translate(-5px,2px) rotate(-.3deg)}70%{transform:translate(6px,-1px) rotate(.35deg)}}
+#drveil{position:fixed;inset:0;z-index:37;pointer-events:none;opacity:0;transition:opacity 2s;background:radial-gradient(90% 70% at 50% 50%,#0000 40%,#1b0a2a99 85%,#000c 100%)}
+html.dr3 #drveil{opacity:1;animation:drv 4s ease-in-out infinite}
+@keyframes drv{50%{opacity:.55}}
+.halluc{color:#ff8a8a!important;font-family:var(--f-disp)!important;letter-spacing:.2em}
+/* character whispers */
+.char{position:relative}
+.say{position:absolute;z-index:6;left:clamp(16px,24%,230px);top:-18px;max-width:min(360px,80%);padding:10px 16px;border-radius:12px 12px 12px 2px;background:#e9fbff;color:#0b1d24;font-family:var(--f-disp);font-size:16px;font-weight:700;box-shadow:0 10px 30px #0008,0 0 20px #5fe1d655;opacity:0;transform:translateY(8px);transition:.4s;pointer-events:none}
+.say.show{opacity:1;transform:none}
+.char.lamp .say{background:#ffe3b5;box-shadow:0 10px 30px #0008,0 0 24px #ffb45c88}
+.char.pearl .say{background:#f3e3ff}
+.char.dragon .say{background:#ffe0dc;color:#3a0b0b}
+.say.l3{animation:sayj .15s steps(2) infinite}
+@keyframes sayj{50%{transform:translateX(1px)}}
+.char.lamp .portrait::before{background:radial-gradient(circle at var(--lx2,50%) var(--ly2,30%),#ffb45c77,#0000 38%)!important;animation:none!important}
+
+
+/* portraits with art */
+.portrait.has{all:unset;box-sizing:border-box;position:relative;display:block;cursor:pointer;aspect-ratio:2/3;max-width:100%;border-radius:8px;overflow:hidden;border:1px solid #2b6f72;background:radial-gradient(circle at 50% 40%,#123843,#03111a 75%)}
+.char.lamp .portrait.has{border-color:#6a531d}.char.pearl .portrait.has{border-color:#5d3d78}.char.dragon .portrait.has{border-color:#6e2c2c}
+.portrait.has:focus-visible{outline:2px solid var(--sonar);outline-offset:3px}
+.portrait.has img{position:absolute;inset:0;width:100%;height:100%;z-index:2;transition:clip-path .9s cubic-bezier(.6,0,.3,1),transform 1.2s,filter .6s}
+.portrait.has .bust{object-fit:cover;clip-path:inset(0 0 0 0)}
+.portrait.has .body{object-fit:contain;padding:6% 4% 2%;clip-path:inset(0 0 100% 0);filter:drop-shadow(0 0 18px #5fe1d655)}
+.portrait.has:hover .bust,.portrait.has:focus-visible .bust{clip-path:inset(100% 0 0 0);transform:scale(1.04)}
+.portrait.has:hover .body,.portrait.has:focus-visible .body{clip-path:inset(0 0 0 0)}
+.portrait.has::before{z-index:3;mix-blend-mode:screen;opacity:.5}
+.portrait.has::after{z-index:3}
+.portrait.has .ns{z-index:4;bottom:8px;color:#e9fbff;text-shadow:0 1px 4px #000;background:#04121b99;left:10px;right:10px;border-radius:4px;padding:2px 0;animation:none;opacity:0;transition:opacity .4s}
+.portrait.has:hover .ns{opacity:1}
+.char.lamp .portrait.has::before{opacity:1}
+
+
+/* intro / dive prep */
+html.lock,html.lock body{overflow:hidden}
+.intro{position:fixed;inset:0;z-index:55;display:grid;place-items:center;align-content:center;gap:18px;text-align:center;
+  padding:calc(24px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  background:radial-gradient(60% 50% at 50% 45%,#06222b,#010508 75%);color:#cfe9ee;font-family:var(--f-mono)}
+.intro::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#0000 0 2px,#00000040 2px 3px)}
+.isonar{position:absolute;left:50%;top:45%;width:min(80vmin,620px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
+  background:repeating-radial-gradient(circle,#0000 0 39px,#5fe1d614 39px 40px);overflow:hidden;opacity:.8}
+.isonar b{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,#5fe1d655,#0000 60deg);animation:sweep 4s linear infinite}
+.isonar i{position:absolute;inset:50%;border-radius:50%;border:1px solid #5fe1d6;animation:iring 3s ease-out infinite;opacity:0}
+.isonar i:nth-child(2){animation-delay:1s}.isonar i:nth-child(3){animation-delay:2s}
+@keyframes iring{0%{inset:50%;opacity:.9}100%{inset:0;opacity:0}}
+.ilogo{position:relative;width:min(460px,80vw);filter:drop-shadow(0 0 30px #5fe1d633);opacity:0;animation:ifade 1.4s .2s ease forwards}
+@keyframes ifade{to{opacity:1}}
+.ilog{position:relative;min-height:7.6em;display:grid;gap:2px;font-size:13px;letter-spacing:.14em;text-align:left;width:min(360px,86vw)}
+.ilog p{margin:0;opacity:0;animation:ifade .3s forwards}
+.ilog p span{float:right;color:var(--sonar)}
+.ilog p span.w{color:var(--lamp)}
+#introT{color:#7fa6b3}
+.icount{position:relative;font-size:clamp(40px,9vw,72px);color:var(--sonar);text-shadow:0 0 18px #5fe1d6;height:1.1em;line-height:1.1;font-variant-numeric:tabular-nums}
+.ibtns{position:relative;display:flex;gap:12px;flex-wrap:wrap;justify-content:center;opacity:.35;transition:opacity .6s}
+.ibtns.ready{opacity:1}
+.inote{position:relative;font-family:var(--f-body);font-size:12px;color:#4f7684;letter-spacing:.08em}
+.intro.go{animation:idive 1.4s cubic-bezier(.6,0,.4,1) forwards;pointer-events:none}
+@keyframes idive{0%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 100% 0)}}
+
+/* logo sheen */
+.logowrap{position:relative;width:min(720px,92%);margin:0 auto;outline:none;animation:bob 7s ease-in-out infinite}
+.logowrap .logo{width:100%;animation:none;transition:filter .6s}
+.logowrap .sheen{position:absolute;inset:0;pointer-events:none;
+  -webkit-mask:url(img/logo.webp) center/100% 100% no-repeat;mask:url(img/logo.webp) center/100% 100% no-repeat;
+  background:linear-gradient(105deg,#0000 38%,#5fd4ff00 42%,#8fe9ffcc 48%,#ffffffee 50%,#6fd8ffcc 52%,#0000 60%);background-size:300% 100%;background-position:120% 0;mix-blend-mode:screen;opacity:0}
+.logowrap:hover .sheen,.logowrap:focus-visible .sheen,.logowrap.flash .sheen{animation:sheen 1.3s cubic-bezier(.3,.6,.3,1)}
+.logowrap:hover .logo,.logowrap:focus-visible .logo{filter:drop-shadow(0 0 18px #4fc8ffaa) drop-shadow(0 12px 30px #000a) brightness(1.06)}
+@keyframes sheen{0%{opacity:1;background-position:120% 0}100%{opacity:1;background-position:-20% 0}}
+
+/* tentacles canvas */
+#tentacles{position:fixed;inset:0;z-index:1;pointer-events:none;width:100%;height:100%}
+
+/* rules / panels */
+.panelgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin-top:40px}
+.panel{background:#071824e6;border:1px solid #1d4a5e;border-radius:10px;padding:16px 16px 14px;font-size:14.5px;line-height:1.7;color:#cfe9ee;box-shadow:inset 0 0 20px #000a;min-width:0}
+.panel .k{display:block;font-family:var(--f-mono);font-size:11px;letter-spacing:.22em;color:#7fa6b3;margin-bottom:4px}
+.panel h3{font-size:18px;color:#e9fbff;margin-bottom:6px;letter-spacing:.08em}
+.panel.warn{border-color:#5a2a2a}.panel.warn .k{color:#e08a7a}
+
+.loop{list-style:none;padding:0;margin:40px 0 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-family:var(--f-body);font-weight:700;letter-spacing:.08em}
+.loop li{display:flex;align-items:center;gap:8px;color:var(--ink)}
+.loop li b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1px solid #2b6f72;font-family:var(--f-mono);font-weight:400;color:#2b6f72;font-size:12px}
+.loop li+li::before{content:"";width:24px;height:1px;background:#2b6f72}
+
+.sublayout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:32px;align-items:start}
+@media (max-width:820px){.sublayout{grid-template-columns:1fr}}
+table.parts{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto;background:#06202acc;border:1px solid #2b6f72;border-radius:10px;padding:6px 12px;box-shadow:inset 0 0 20px #000a}
+.parts th,.parts td{text-align:left;padding:9px 8px;border-bottom:1px dotted #2b6f7299;vertical-align:top}
+.parts tr:last-child td{border:none}
+.parts th{font-family:var(--f-mono);font-weight:400;font-size:11px;letter-spacing:.2em;color:#7fa6b3}
+.parts td:first-child{font-weight:700;white-space:nowrap;color:#e9fbff}
+.parts td:last-child{color:#a9c6cc}
+.mono{font-family:var(--f-mono);color:var(--sonar)}
+
+/* characters */
+.cast{display:grid;gap:28px;margin-top:64px}
+.castlabel{font-family:var(--f-mono);font-size:12px;letter-spacing:.3em;color:var(--sonar);display:flex;align-items:center;gap:12px}
+.castlabel::after{content:"";flex:1;height:1px;background:currentColor;opacity:.4}
+.z-harbor .castlabel{color:#2b6f72}
+.char{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:28px;align-items:start;background:#061620e6;border:1px solid #1d4a5e;border-radius:14px;padding:22px;box-shadow:0 20px 50px #0005,inset 0 0 30px #0008;color:var(--bone)}
+@media (max-width:720px){.char{grid-template-columns:1fr}}
+.portrait{position:relative;aspect-ratio:3/4;border-radius:8px;overflow:hidden;border:1px solid #2b6f72;background:repeating-radial-gradient(circle at 50% 55%,#0000 0 18px,#5fe1d61a 18px 19px),radial-gradient(circle at 50% 55%,#0d2c35,#03111a 70%);display:grid;place-items:center;max-width:100%}
+.portrait::before{content:"";position:absolute;inset:0;background:conic-gradient(from 0deg at 50% 55%,#5fe1d633,#0000 50deg);animation:sweep 5s linear infinite}
+.portrait::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,#0000 0 2px,#00000040 2px 3px)}
+.portrait .ini{position:relative;z-index:1;font-family:var(--f-disp);font-size:88px;font-weight:900;color:#5fe1d630;line-height:1}
+.portrait .ns{position:absolute;z-index:1;bottom:10px;left:0;right:0;text-align:center;font-family:var(--f-mono);font-size:10px;letter-spacing:.24em;color:#7fa6b3;animation:blinkt 2.4s steps(1) infinite}
+.portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:2}
+@keyframes blinkt{50%{opacity:.3}}
+.char .who{display:grid;gap:4px}
+.char .role{font-family:var(--f-mono);font-size:11px;letter-spacing:.24em;color:var(--sonar)}
+.char h3{font-size:clamp(28px,4vw,40px);font-weight:900;letter-spacing:.08em;color:#f2fbfc}
+.char h3 span{font-family:var(--f-mono);font-weight:400;font-size:15px;letter-spacing:.2em;color:var(--dim);margin-left:10px}
+.char .tags{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 14px;padding:0;list-style:none}
+.char .tags li{font-size:12px;letter-spacing:.08em;padding:3px 10px;border-radius:999px;border:1px solid #2b6f72;color:#bfe3e6;background:#0a2530}
+.char .bio{display:grid;gap:10px;color:#c4dce0;font-size:15.5px;max-width:40em}
+.char blockquote{margin:18px 0 0;padding:12px 16px;border-left:2px solid var(--sonar);background:#0a2530aa;font-family:var(--f-disp);font-size:18px;color:#eafcff;border-radius:0 8px 8px 0}
+.char.lamp{border-color:#5c4a1e}.char.lamp .role{color:var(--lamp)}.char.lamp blockquote{border-color:var(--lamp)}.char.lamp .portrait{border-color:#6a531d}
+.char.lamp .portrait::before{background:radial-gradient(circle at 50% 30%,#ffb45c55,#0000 40%);animation:lampglow 3s ease-in-out infinite}
+@keyframes lampglow{50%{opacity:.4}}
+.char.pearl{border-color:#4a2d5e}.char.pearl .role{color:var(--pearl)}.char.pearl blockquote{border-color:var(--pearl)}.char.pearl .tags li{border-color:#5d3d78;background:#1a1028}
+.char.dragon{border-color:#5e2424}.char.dragon .role{color:#ff8a7a}.char.dragon blockquote{border-color:var(--blood)}.char.dragon .tags li{border-color:#6e2c2c;background:#200c0e}
+
+.minor{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.minor div{background:#ffffff8c;border:1px solid #9fb7bb;border-radius:10px;padding:14px 16px;font-size:14px;line-height:1.7;color:var(--ink2);min-width:0}
+.minor b{display:block;font-family:var(--f-disp);font-size:18px;color:var(--ink);margin-bottom:2px;letter-spacing:.06em}
+.minor b span{font-family:var(--f-mono);font-weight:400;font-size:11px;letter-spacing:.16em;color:#2b6f72;margin-left:6px}
+.minor.dark div{background:#071824e6;border-color:#1d4a5e;color:#a9c6cc}
+.minor.dark b{color:#e9fbff}.minor.dark b span{color:var(--sonar)}
+
+/* radio intercept lines */
+.intercept{margin:56px auto 0;max-width:40em;font-family:var(--f-mono);font-size:14px;letter-spacing:.06em;color:#7fa6b3;border-top:1px dashed #1d4a5e;border-bottom:1px dashed #1d4a5e;padding:16px 4px;display:grid;gap:4px}
+.intercept span{color:var(--sonar)}
+.intercept .glitch{color:#d2564a;animation:gl 3s steps(1) infinite}
+@keyframes gl{0%,100%{opacity:1}12%{opacity:.2}14%{opacity:1}60%{transform:translateX(1px)}62%{transform:none}}
+
+.unmeasured{font-family:var(--f-mono);color:#d2564a;letter-spacing:.24em;animation:gl 2.2s steps(1) infinite}
+
+/* void */
+.void .scene button{aspect-ratio:16/9}
+.void .zhead{margin-inline:auto;text-align:center;justify-items:center}
+.void .zhead p{color:#8a9aa0}
+.end{display:grid;justify-items:center;text-align:center;gap:18px;margin-top:110px}
+.end img{width:min(300px,70%);filter:drop-shadow(0 0 40px #5fe1d633);animation:bob 8s ease-in-out infinite}
+.end h2{font-size:clamp(26px,4vw,38px);letter-spacing:.16em;font-weight:900}
+.end p{color:#86a9b3;max-width:30em}
+.end .small{font-family:var(--f-mono);font-size:11px;letter-spacing:.24em;color:#4f7684}
+
+/* watchers */
+.eye{position:absolute;display:flex;gap:var(--gap,22px);opacity:0;transition:opacity 2.4s ease;filter:drop-shadow(0 0 10px var(--glow))}
+.eye.show{opacity:var(--op,.75)}
+.eye i{position:relative;display:block;width:var(--w,34px);height:var(--h,14px);border-radius:50%;background:radial-gradient(circle at 50% 50%,var(--iris) 0 30%,color-mix(in srgb,var(--iris) 40%,#000) 55%,#000 75%);overflow:hidden;animation:blink var(--bl,5s) infinite}
+.eye i::after{content:"";position:absolute;left:50%;top:50%;width:18%;height:80%;border-radius:50%;background:#000;transform:translate(calc(-50% + var(--lx,0px)),-50%)}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.06)}}
+.mote{position:absolute;width:5px;height:5px;border-radius:50%;background:var(--c);box-shadow:0 0 10px 3px var(--c);opacity:0;transition:opacity 2s}
+.mote.show{opacity:.85}
+
+/* lightbox */
+dialog.lb{border:none;padding:0;background:transparent;max-width:min(96vw,1600px);max-height:92vh}
+dialog.lb::backdrop{background:#000d}
+dialog.lb img{max-height:84vh;width:auto;margin:0 auto;border-radius:6px}
+dialog.lb p{text-align:center;color:#cfe9ee;font-family:var(--f-mono);letter-spacing:.2em;font-size:13px;margin-top:10px}
+dialog.lb button{position:absolute;top:8px;right:8px;background:#000a;border:1px solid #5fe1d6;color:#5fe1d6;border-radius:50%;width:36px;height:36px;cursor:pointer}
+
+@media (max-width:900px){.rail{display:none}}
+@media (max-width:560px){
+  .hud{top:auto;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));justify-content:space-between}
+  .radar{width:42px;height:42px}
+  .zone{padding-block:72px 90px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+
+<div class="intro" id="intro" role="dialog" aria-modal="true" aria-labelledby="introT">
+  <div class="isonar" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+  <img class="ilogo" src="img/logo.webp" alt="海淵之底">
+  <div class="ilog" id="introLog" aria-live="polite">
+    <p id="introT">海螢號 HULL NO.07・下潛前檢查</p>
+  </div>
+  <div class="icount" id="icount" aria-hidden="true"></div>
+  <div class="ibtns" id="ibtns">
+    <button class="btn" id="goSound">開啟聲音・下潛</button>
+    <button class="btn ghost" id="goMute">靜音下潛</button>
+  </div>
+  <p class="inote">本頁含深海恐怖、閃爍與晃動效果。建議戴耳機。</p>
+</div>
+<div id="watchers" aria-hidden="true"></div>
+<div id="rgbveil" aria-hidden="true"></div><div id="noise" aria-hidden="true"></div><div id="haunt" aria-hidden="true"></div>
+<div id="cur" aria-hidden="true"><i></i></div>
+<canvas id="tentacles" aria-hidden="true"></canvas>
+<canvas id="bubbles" aria-hidden="true"></canvas>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="water" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.008 0.022" numOctaves="2" seed="3" result="n"><animate attributeName="baseFrequency" dur="9s" values="0.008 0.022;0.011 0.03;0.008 0.022" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="16" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+
+<aside class="hud" aria-label="潛艇儀表">
+  <div class="radar" id="radar"><i></i><b id="blip"></b></div>
+  <div class="rd" aria-live="off">
+    <span>深度</span><strong id="dD">0000 m</strong>
+    <span>水壓</span><strong id="dP">1.0 atm</strong>
+    <span>水溫</span><strong id="dT">17 °C</strong>
+    <span>深醉</span><strong id="dR">00</strong>
+    <span>貨艙</span><strong id="dC">0 / 8</strong>
+    <div class="layer" id="dL">沉鐘港・海面</div>
+  </div>
+  <div class="hbtns">
+    <button class="bgm" id="bgm" aria-pressed="false" title="播放深海環境音"><span class="eq"><i></i><i></i><i></i></span><span id="bgmT">BGM 關</span></button>
+    <button class="bgm" id="radioBtn" aria-pressed="false" aria-controls="radio" title="打開無線電"><span aria-hidden="true">((·))</span><span>無線電</span></button>
+  </div>
+</aside>
+
+<aside class="radio" id="radio" hidden aria-label="無線電">
+  <div class="rhead"><span>CH-3 無線電</span><button type="button" id="radioX" aria-label="關閉無線電">✕</button></div>
+  <div class="rfreq"><strong id="rF">4.20</strong><span>MHz</span><div class="rsig" id="rS"><i></i><i></i><i></i><i></i><i></i></div></div>
+  <input type="range" id="dial" min="300" max="900" step="1" value="420" aria-label="調整頻率">
+  <div class="rscale" aria-hidden="true"><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></div>
+  <div class="rsub" id="rSub" aria-live="polite">沙沙聲……</div>
+  <p class="rhint">慢慢轉動頻率，有些頻道只在特定深度收得到。</p>
+</aside>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="drveil" aria-hidden="true"></div>
+
+<nav class="rail" id="rail" aria-label="深度導覽">
+  <div class="mk" id="mk"></div>
+</nav>
+
+<!-- HERO -->
+<header class="hero" data-d0="0" data-d1="0" data-name="沉鐘港・海面" data-air>
+  <img src="img/hero.jpg" alt="潛艇從燈塔下方的海面潛入深海，前方是沉船、紅色鳥居、海龍與遠方發光的龍宮">
+  <div class="inner">
+    <h1 class="logowrap" id="logo" tabindex="0"><img class="logo" src="img/logo.webp" alt="海淵之底 Depths of the Abyss"><span class="sheen" aria-hidden="true"></span></h1>
+    <p class="langs">海淵之底 ・ DEPTHS OF THE ABYSS ・ 海淵の底</p>
+    <p class="tag">潮曆 103 年。你背著五十萬貝的債，開著一艘借來的舊潛艇下海打撈。<br>越往下潛，海越黑，有東西越靠越近。<br>傳說中的龍宮，正在最深的地方等你回來。</p>
+    <div class="cta">
+      <button class="btn" id="dive">開始下潛・開啟聲音</button>
+      <a class="btn ghost" href="#harbor">靜音閱讀</a>
+    </div>
+  </div>
+</header>
+
+<!-- HARBOR -->
+<section class="zone z-harbor" id="harbor" data-d0="0" data-d1="0" data-name="沉鐘港・陸地" data-air>
+  <div class="inner">
+    <div class="zhead">
+      <div class="depth">0000 m　海平面</div>
+      <h2>沉鐘港<small>THE SUNKEN-BELL HARBOR</small></h2>
+      <p>靠打撈為生的海港。百年前一場大潮把半座港和寺裡的鐘一起捲進海裡，那一年被定為潮曆元年。這裡沒有電話，只有柴油引擎、無線電和潮汐表，時代大約像二十世紀初。</p>
+    </div>
+
+    <div class="scenes">
+      <figure class="scene"><button data-full="img/s26.jpg" aria-label="放大 沉鐘港全景"><img src="img/s26.jpg" alt="霧中的港口小鎮，灘上立著半毀的鐘樓" loading="lazy"></button>
+        <figcaption><h3>沉鐘港<em>HARBOR</em></h3><p>退潮的時候，灘上還看得見鐘樓的殘骸。大潮夜，港口的人說海底那口鐘會自己響。</p></figcaption></figure>
+      <figure class="scene"><button data-full="img/s22.jpg" aria-label="放大 鐵鯨船塢"><img src="img/s22.jpg" alt="夜間船塢，吊鏈上掛著一艘鉚釘潛艇" loading="lazy"></button>
+        <figcaption><h3>鐵鯨船塢<em>DOCKYARD</em></h3><p>技師卡德的修理廠。吊鏈底下掛著你的潛艇，工作檯上攤著一疊改了又改的設計圖。</p></figcaption></figure>
+      <figure class="scene"><button data-full="img/s05.jpg" aria-label="放大 龜甲打撈公司"><img src="img/s05.jpg" alt="掛滿時鐘的老闆辦公室，門上刻著海龜" loading="lazy"></button>
+        <figcaption><h3>龜甲打撈公司<em>SALVAGE CO.</em></h3><p>門牌刻著一隻大海龜。債務、委託、借據都在這裡。牆上掛滿了鐘，卻沒有一個在走。</p></figcaption></figure>
+      <figure class="scene"><button data-full="img/s06.jpg" aria-label="放大 溺燈亭"><img src="img/s06.jpg" alt="掛著漁網與玻璃浮球的酒館" loading="lazy"></button>
+        <figcaption><h3>溺燈亭<em>TAVERN</em></h3><p>一杯酒換一個傳聞，也能接到小委託。黑潮夜，老闆吉迪恩會提早關門。</p></figcaption></figure>
+      <figure class="scene"><button data-full="img/s23.jpg" aria-label="放大 潮秤行"><img src="img/s23.jpg" alt="擺著天秤與珍珠的鑑寶櫃台" loading="lazy"></button>
+        <figcaption><h3>潮秤行<em>APPRAISER</em></h3><p>把撈上來的東西放上秤。收購商莫蒂默估價很毒舌，帶龍紋的器物一律不收。</p></figcaption></figure>
+      <figure class="scene"><button data-full="img/s04.jpg" aria-label="放大 燈塔"><img src="img/s04.jpg" alt="暮色海崖上的石造燈塔" loading="lazy"></button>
+        <figcaption><h3>燈塔<em>LIGHTHOUSE</em></h3><p>這座燈塔很多年沒有點燈了。白髮的老水手總坐在門口看海，看得很久。</p></figcaption></figure>
+      <figure class="scene"><button data-full="img/s25.jpg" aria-label="放大 崖上海神祠"><img src="img/s25.jpg" alt="霧中礁岩上的海神石像與鳥居" loading="lazy"></button>
+        <figcaption><h3>崖上海神祠<em>SHRINE</em></h3><p>出海前可以來求一枚護符。神像頭上長著龍角，桌上的供品永遠是濕的。</p></figcaption></figure>
+      <figure class="scene"><button data-full="img/s19.jpg" aria-label="放大 霧村廢墟"><img src="img/s19.jpg" alt="濃霧中被海水侵蝕的廢棄村莊，泥灘上有腳印" loading="lazy"></button>
+        <figcaption><h3>霧村廢墟<em>RUINS</em></h3><p>二十多年前的一個黑潮夜，整座村子消失了。退潮時，泥灘上會留下一串往海裡走的腳印。</p></figcaption></figure>
+      <figure class="scene"><button data-full="img/s08.jpg" aria-label="放大 你的家"><img src="img/s08.jpg" alt="油燈下的木屋，牆邊靠著一副拐杖" loading="lazy"></button>
+        <figcaption><h3>你的家<em>HOME</em></h3><p>父親拄著拐杖守著這間屋子。窗外看得見燈塔，櫃子裡收著一只不許你碰的漆盒。</p></figcaption></figure>
+    </div>
+
+    <ol class="loop" aria-label="遊戲循環">
+      <li><b>1</b>下潛打撈</li><li><b>2</b>潮秤行估價</li><li><b>3</b>還債</li><li><b>4</b>升級潛艇</li><li><b>5</b>潛得更深</li>
+    </ol>
+
+    <div class="cast">
+      <div class="castlabel">港口的人</div>
+
+      <article class="char" id="cade">
+        <button type="button" class="portrait has" data-full="img/cade-f.webp" data-name="卡德" aria-label="查看 卡德 全身立繪"><img class="bust" src="img/cade-b.jpg" alt="卡德 頭像" loading="lazy"><img class="body" src="img/cade-f.webp" alt="" loading="lazy"><span class="ns">滑過看全身・點擊放大</span></button>
+        <div>
+          <div class="who"><span class="role">鐵鯨船塢・潛艇技師</span><h3>卡德<span>CADE</span></h3></div>
+          <ul class="tags"><li>28 歲</li><li>青梅竹馬</li><li>黑長髮・金眼</li><li>沉默寡言</li><li>外冷內熱</li></ul>
+          <div class="bio">
+            <p>和你只隔一條巷子長大，小時候總嫌你在船塢礙事，卻永遠替你留一只乾淨的木箱坐。十年前的黑潮夜，他的父親出港後再也沒有回來，從那天起他一個人撐起船塢。</p>
+            <p>他攔不住你下海，只能把潛艇修到最好、把無線電調了又調。每次你回港，他都是第一個出現在碼頭的人，確認你沒事，才低頭去看艇殼。</p>
+          </div>
+          <blockquote>「你真的要下去嗎？」</blockquote>
+        </div>
+      </article>
+
+      <article class="char" id="wallace">
+        <button type="button" class="portrait has" data-full="img/wallace-f.webp" data-name="瓦萊士" aria-label="查看 瓦萊士 全身立繪"><img class="bust" src="img/wallace-b.jpg" alt="瓦萊士 頭像" loading="lazy"><img class="body" src="img/wallace-f.webp" alt="" loading="lazy"><span class="ns">滑過看全身・點擊放大</span></button>
+        <div>
+          <div class="who"><span class="role">龜甲打撈公司・老闆／你的債主</span><h3>瓦萊士<span>WALLACE</span></h3></div>
+          <ul class="tags"><li>外表三十多歲</li><li>後梳藍灰短髮・紫眼</li><li>西裝</li><li>溫和有禮</li><li>笑意不達眼底</li></ul>
+          <div class="bio">
+            <p>港口最大打撈公司的主人，也是借你潛艇、握著你五十萬貝借據的人。說話永遠客氣，利息也永遠準時。</p>
+            <p>港口的老人說他和他父親年輕時長得一模一樣。他似乎很早就認識你的家人，也似乎一直在等你開口說要下海。他想要龍宮裡的某樣東西，而那樣東西，據說只有你打得開。</p>
+          </div>
+          <blockquote>「利息的事不急。我比較想知道，你這次潛到多深了？」</blockquote>
+        </div>
+      </article>
+
+      <div class="minor" aria-label="港口的其他人">
+        <div><b>吉迪恩<span>GIDEON</span></b>溺燈亭老闆，五十多歲，胖、愛笑、消息靈通。一杯酒換一個傳聞，總提醒你黑潮別出門。</div>
+        <div><b>莫蒂默<span>MORTIMER</span></b>潮秤行收購商，瘦削、戴圓眼鏡。龍紋器物一律拒收：「那會招東西上門。」</div>
+        <div><b>燈塔老水手<span>KEEPER</span></b>白髮、獨眼，終日坐在不點燈的燈塔下。對你格外溫和，卻總是迴避你的問題。</div>
+        <div><b>阿爾溫<span>ALWIN</span></b>把你拉拔長大的父親。年輕時潛水失去一條腿，從此反對你下海。他愛你，比誰都怕海。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SUB / WATERLINE -->
+<section class="zone z-sub" id="sub" data-d0="0" data-d1="40" data-name="海螢號・出港">
+  <svg class="waterline" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H1440V30C1320 52 1200 14 1080 30S840 50 720 30 480 12 360 32 120 48 0 26Z" fill="#a9c3c7"/></svg>
+  <div class="inner">
+    <div class="zhead">
+      <div class="depth">0040 m　白潮出港</div>
+      <h2>海螢號<small>THE SEA-FIREFLY</small></h2>
+      <p>你的潛艇是借來的舊貨，柴油引擎吵得要命，氧氣只撐四個小時。只有在白潮退潮時出港才算安全。把撈到的東西賣掉、還債，剩下的錢拿去找卡德改裝，才能潛得更深。</p>
+    </div>
+    <div class="scenes">
+      <figure class="scene"><button data-full="img/s03.jpg" aria-label="放大 潛艇駕駛艙"><img src="img/s03.jpg" alt="黃銅儀表、圓形舷窗與綠色聲納螢幕的潛艇駕駛艙" loading="lazy"></button>
+        <figcaption><h3>駕駛艙<em>COCKPIT</em></h3><p>聲納每隔幾秒響一次。無線電那頭是卡德的聲音。潛到墨淵以下，頻道裡會開始混進別的聲音。</p></figcaption></figure>
+    </div>
+
+    <div class="subdiag" id="subdiag">
+      <div class="sdhead"><span>海螢號・艇體結構圖</span><span>HULL NO. 07 ・ LV1 起始配置</span></div>
+      <svg viewBox="0 0 1000 400" role="img" aria-label="海螢號側面圖，標示艇殼、動力、探照、機械臂、防禦五個部件">
+        <defs>
+          <linearGradient id="cone" x1="0" x2="1"><stop offset="0" stop-color="#ffd9a0" stop-opacity=".55"/><stop offset="1" stop-color="#ffd9a0" stop-opacity="0"/></linearGradient>
+          <linearGradient id="hullg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16424c"/><stop offset=".55" stop-color="#0b2a33"/><stop offset="1" stop-color="#061a20"/></linearGradient>
+          <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="#5fe1d61a" stroke-width="1"/></pattern>
+        </defs>
+        <rect width="1000" height="400" fill="url(#grid)"/>
+        <!-- light cone -->
+        <g class="part p3"><polygon class="cone" points="905,203 1000,150 1000,270" fill="url(#cone)"/>
+          <circle cx="898" cy="206" r="9" fill="#ffd9a0" class="lamp"/>
+          <path d="M818 270a22 22 0 0 0 44 0" fill="#0b2a33" stroke="currentColor" stroke-width="2"/>
+          <circle class="sping" cx="840" cy="282" r="6" fill="none" stroke="#5fe1d6"/></g>
+        <!-- hull -->
+        <g class="part p1">
+          <path d="M210 150C130 150 118 270 210 270H770C860 270 905 232 905 210S860 150 770 150Z" fill="url(#hullg)" stroke="currentColor" stroke-width="2.5"/>
+          <path d="M440 150L458 96H588L606 150" fill="#0f333c" stroke="currentColor" stroke-width="2.5"/>
+          <path d="M520 96V52H548" fill="none" stroke="currentColor" stroke-width="2.5"/>
+          <path d="M215 165H765M215 255H765" stroke="currentColor" stroke-width="1" stroke-dasharray="2 9" opacity=".7"/>
+          <path d="M360 150V270M690 150V270" stroke="currentColor" stroke-width="1" opacity=".35"/>
+        </g>
+        <g fill="#ffb45c" opacity=".9"><circle cx="300" cy="210" r="11"/><circle cx="420" cy="210" r="11"/><circle cx="540" cy="210" r="11"/><circle cx="660" cy="210" r="11"/><circle cx="500" cy="122" r="7"/><circle cx="545" cy="122" r="7"/></g>
+        <!-- propulsion -->
+        <g class="part p2">
+          <path d="M150 210H108" stroke="currentColor" stroke-width="3"/>
+          <path d="M172 160L132 118H160L200 158M172 260L132 302H160L200 262" fill="#0f333c" stroke="currentColor" stroke-width="2"/>
+          <g class="prop"><ellipse cx="100" cy="186" rx="7" ry="22" fill="#0f333c" stroke="currentColor" stroke-width="2"/><ellipse cx="100" cy="234" rx="7" ry="22" fill="#0f333c" stroke="currentColor" stroke-width="2"/></g>
+          <g class="pbub" fill="none" stroke="#bff7f1" stroke-width="1.2"><circle cx="70" cy="200" r="4"/><circle cx="55" cy="215" r="3"/><circle cx="40" cy="195" r="5"/></g>
+        </g>
+        <!-- arm -->
+        <g class="part p4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+          <path d="M740 270L770 318L840 330"/><circle cx="770" cy="318" r="5" fill="#0b2a33"/>
+          <path d="M840 330L862 318M840 330L864 342"/>
+        </g>
+        <!-- defense -->
+        <g class="part p5" fill="none" stroke="currentColor" stroke-width="2">
+          <path class="zap" d="M330 150L340 130L326 124L338 104M640 270L650 290L636 296L648 316"/>
+          <rect x="322" y="146" width="16" height="8" fill="#0f333c"/><rect x="632" y="266" width="16" height="8" fill="#0f333c"/>
+        </g>
+        <!-- callouts -->
+        <g class="callouts" font-family="Share Tech Mono, monospace" font-size="20" text-anchor="middle">
+          <g data-p="1"><path d="M470 150L420 40H380"/><circle cx="362" cy="40" r="18"/><text x="362" y="47">1</text></g>
+          <g data-p="2"><path d="M100 255L80 350H120"/><circle cx="138" cy="350" r="18"/><text x="138" y="357">2</text></g>
+          <g data-p="3"><path d="M898 196L930 70H960"/><circle cx="978" cy="70" r="18"/><text x="978" y="77">3</text></g>
+          <g data-p="4"><path d="M800 324L760 370H710"/><circle cx="692" cy="370" r="18"/><text x="692" y="377">4</text></g>
+          <g data-p="5"><path d="M338 104L300 70H250"/><circle cx="232" cy="70" r="18"/><text x="232" y="77">5</text></g>
+        </g>
+      </svg>
+      <ol class="sdlegend">
+        <li data-p="1"><b>1</b><div><h4>艇殼<span>200 → 6000 m</span></h4><p>決定能潛多深。超過安全深度會損傷艇殼，耐久歸零就進水。傳說還有第五級。</p></div></li>
+        <li data-p="2"><b>2</b><div><h4>動力<span>4 hr → ∞</span></h4><p>推進與維生。氧氣時數、速度，以及深醉累積的快慢。</p></div></li>
+        <li data-p="3"><b>3</b><div><h4>探照<span>燈＋聲納</span></h4><p>燈越亮越容易被看見。有些東西特別喜歡光。</p></div></li>
+        <li data-p="4"><b>4</b><div><h4>機械臂<span>採集・貨艙</span></h4><p>撈得多、撈得穩，才賣得到好價錢。</p></div></li>
+        <li data-p="5"><b>5</b><div><h4>防禦<span>電擊 → 符陣</span></h4><p>讓深海的東西不敢靠近。對某些居民無效。</p></div></li>
+      </ol>
+    </div>
+
+
+    <div class="panelgrid" aria-label="航海須知">
+      <div class="panel"><span class="k">白潮 / EBB</span><h3>每日兩次</h3>唯一安全的出港時段。</div>
+      <div class="panel warn"><span class="k">黑潮 / FLOOD</span><h3>港口宵禁</h3>深處的東西會浮上來。別出門。</div>
+      <div class="panel warn"><span class="k">大潮夜 / FULL MOON</span><h3>古鐘自鳴</h3>海底的鐘會響，有東西上岸。</div>
+      <div class="panel"><span class="k">暗潮 / NEW MOON</span><h3>潮門開啟</h3>結界最薄的夜晚。通往龍宮的路只在這時出現。</div>
+      <div class="panel"><span class="k">深醉 / 0–100</span><h3>意識漂浮</h3>水壓與黑暗讓人恍惚。越深累積越快，數值太高時，你會想自己打開艙門。</div>
+      <div class="panel"><span class="k">潮化 / TIDE-TURNING</span><h3>海在改變你</h3>久留深海，皮膚會長出細鱗，耳後浮出鰓紋。初潮還能回頭。</div>
+    </div>
+  </div>
+</section>
+
+<!-- SHALLOW -->
+<section class="zone z-shallow" id="shallow" data-d0="40" data-d1="200" data-name="碧灘">
+  <div class="inner">
+    <div class="zhead">
+      <div class="depth">0000–0200 m　碧灘 THE SHALLOWS</div>
+      <h2>碧灘<small>WHERE THE LIGHT STILL REACHES</small></h2>
+      <p>陽光照得到的最後一層。沉船、珊瑚、海龜，看起來很安全。這裡的骨頭都很老了，你不必擔心。</p>
+    </div>
+    <div class="scenes">
+      <figure class="scene"><button data-full="img/s09.jpg" aria-label="放大 白骨灘"><img src="img/s09.jpg" alt="陽光照進淺海，沉船與鯨骨散落在沙地上" loading="lazy"></button>
+        <figcaption><h3>白骨灘<em>0–200 m</em></h3><p>新手打撈區。翻過沙底的沉船，運氣好能撈到一只上鎖的鐵箱。</p></figcaption></figure>
+      <figure class="scene"><button data-full="img/s24.jpg" aria-label="放大 鯨墓礁"><img src="img/s24.jpg" alt="巨大鯨骨沿著海底斷崖排列，長滿珊瑚" loading="lazy"></button>
+        <figcaption><h3>鯨墓礁<em>THE DROP</em></h3><p>巨鯨的骨骸沿著斷崖往下排，一路排進看不見底的藍色。這裡是通往薄暮層的入口。</p></figcaption></figure>
+    </div>
+    <div class="intercept" aria-label="無線電紀錄">
+      <div><span>[CH-3 鐵鯨]</span> 這裡卡德。深度一百八，訊號清楚。</div>
+      <div><span>[CH-3 鐵鯨]</span> 再往下就沒有光了。……你真的要下去嗎？</div>
+    </div>
+  </div>
+</section>
+
+<!-- TWILIGHT -->
+<section class="zone z-twilight" id="twilight" data-d0="200" data-d1="1000" data-name="薄暮層">
+  <div class="inner">
+    <div class="zhead">
+      <div class="depth">0200–1000 m　薄暮層 THE TWILIGHT</div>
+      <h2>薄暮層<small>THE LIGHT GOES OUT</small></h2>
+      <p>光線在這裡消失。發光的水母成群經過舷窗，你開始聽見艇殼外有人在說話。卡德說那只是水壓的聲音。</p>
+    </div>
+    <div class="scenes">
+      <figure class="scene"><button data-full="img/s11.jpg" aria-label="放大 薄暮層"><img src="img/s11.jpg" alt="探照燈照亮成群的發光水母與一條細長的深海魚" loading="lazy"></button>
+        <figcaption><h3>水母群<em>200–1000 m</em></h3><p>牠們會跟著探照燈走。關掉燈，牠們也不會散開。</p></figcaption></figure>
+      <figure class="scene"><button data-full="img/s13.jpg" aria-label="放大 往深處的沉船帶"><img src="img/s13.jpg" alt="潛艇的探照燈照向一片沉船與遠方的紅色鳥居" loading="lazy" style="object-position:30% 50%"></button>
+        <figcaption><h3>沉船帶<em>FURTHER DOWN</em></h3><p>探照燈的盡頭，第一次出現了鳥居的輪廓。紅色的，在這種深度不該有的顏色。</p></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- MIDNIGHT -->
+<section class="zone z-midnight" id="midnight" data-d0="1000" data-d1="4000" data-name="墨淵層">
+  <div class="inner">
+    <div class="zhead">
+      <div class="depth">1000–4000 m　墨淵層 THE MIDNIGHT</div>
+      <h2>墨淵層<small>SOMETHING ELSE HAS A LIGHT</small></h2>
+      <p>全黑。探照燈只照得到眼前三公尺。觸手狀的東西會好奇地摸過艇殼，牠們有自己的想法。遠處有一盞燈，不是你的。</p>
+    </div>
+    <div class="scenes">
+      <figure class="scene"><button data-full="img/s16.jpg" aria-label="放大 墨淵層"><img src="img/s16.jpg" alt="黑暗中巨大的骨骸隧道，遠處懸著一盞小小的燈" loading="lazy" style="object-position:50% 45%"></button>
+        <figcaption><h3>骨骸隧道<em>1000–4000 m</em></h3><p>看那盞燈。不要游過去。</p></figcaption></figure>
+    </div>
+
+    <div class="cast">
+      <div class="castlabel">黑暗裡的光</div>
+      <article class="char lamp" id="lophis">
+        <button type="button" class="portrait has" data-full="img/lophis-f.webp" data-name="洛菲斯" aria-label="查看 洛菲斯 全身立繪"><img class="bust" src="img/lophis-b.jpg" alt="洛菲斯 頭像" loading="lazy"><img class="body" src="img/lophis-f.webp" alt="" loading="lazy"><span class="ns">滑過看全身・點擊放大</span></button>
+        <div>
+          <div class="who"><span class="role">墨淵的燈籠魚</span><h3>洛菲斯<span>LOPHIS</span></h3></div>
+          <ul class="tags"><li>蒼白半人形</li><li>額前垂著發光的燈</li><li>尖牙</li><li>黑眼珠・黃眼白</li><li>愛得很沉</li></ul>
+          <div class="bio">
+            <p>當你的探照燈熄滅、氧氣見底，是他的光把你帶回了航道。他的模樣讓人害怕，說話卻小心翼翼，像怕把你嚇跑。</p>
+            <p>他在墨淵深處築了一個巢，排滿了從沉船撿來的鈕扣、懷錶和照片。他說你身上有一種熟悉的味道。他說他曾經守過一盞燈，後來被趕走了。他總是很餓，也總是很冷。</p>
+          </div>
+          <blockquote>「別怕。只要看著我的光就好。……只看著我就好。」</blockquote>
+        </div>
+      </article>
+    </div>
+
+    <div class="intercept" aria-label="無線電紀錄">
+      <div><span>[CH-3 鐵鯨]</span> 深度兩千三……訊號……不太……</div>
+      <div><span>[CH-3 ？？]</span> <span class="glitch">回來。回來。回來。這裡好冷。</span></div>
+      <div><span>[CH-3 鐵鯨]</span> ……剛剛那不是我。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ABYSSAL -->
+<section class="zone z-abyssal" id="abyssal" data-d0="4000" data-d1="6000" data-name="無底層">
+  <div class="inner">
+    <div class="zhead">
+      <div class="depth">4000–6000 m　無底層 THE ABYSS</div>
+      <h2>無底層<small>THE GATE OF TIDES</small></h2>
+      <p>珊瑚長成的鳥居一座接著一座，排成一條往下的參道。龍宮的侍從在這裡巡邏。參道的盡頭是潮門，只在新月的暗潮夜打開。</p>
+    </div>
+    <div class="scenes">
+      <figure class="scene"><button data-full="img/s14.jpg" aria-label="放大 潮門"><img src="img/s14.jpg" alt="白色珊瑚覆蓋的鳥居長廊，水母漂浮，盡頭有光" loading="lazy" style="object-position:50% 55%"></button>
+        <figcaption><h3>潮門<em>4000–6000 m</em></h3><p>穿過去之後，水壓會消失，你可以呼吸。這件事本身就不太對。</p></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- PALACE -->
+<section class="zone z-palace" id="palace" data-d0="-1" data-d1="-1" data-name="龍宮・潮門之後">
+  <div class="inner">
+    <div class="zhead">
+      <div class="depth"><span class="unmeasured">深度測量不能</span>　龍宮 THE DRAGON PALACE</div>
+      <h2>龍宮<small>BEYOND THE GATE</small></h2>
+      <p>潮門之後，水是溫的，燈是暖的，每個人都對你很好。這裡的一夜，是陸地上的一個月。債的利息照漲。</p>
+    </div>
+    <div class="scenes">
+      <figure class="scene"><button data-full="img/s02.jpg" aria-label="放大 八腕館"><img src="img/s02.jpg" alt="紫色光線的水晶宮殿大廳，桌上擺著熱茶" loading="lazy"></button>
+        <figcaption><h3>八腕館<em>RECEPTION</em></h3><p>使者在這裡接待你，替你換上水衣、教你規矩。第一條：別隨便回應自己的名字。</p></figcaption></figure>
+      <figure class="scene"><button data-full="img/s20.jpg" aria-label="放大 珊瑚町"><img src="img/s20.jpg" alt="貝殼攤位與珊瑚組成的發光市集" loading="lazy"></button>
+        <figcaption><h3>珊瑚町<em>MARKET</em></h3><p>侍從們的市集，以珠交易。每一個攤主看見你，都低頭說：「您回來了。」</p></figcaption></figure>
+      <figure class="scene"><button data-full="img/s07.jpg" aria-label="放大 浮月殿"><img src="img/s07.jpg" alt="珍珠月光下擺滿海鮮的長宴桌" loading="lazy"></button>
+        <figcaption><h3>浮月殿<em>BANQUET</em></h3><p>宴席永遠不會散。拒絕三次是失禮。每吃一口，陸地就離你遠一點。</p></figcaption></figure>
+      <figure class="scene"><button data-full="img/s01.jpg" aria-label="放大 孕珠苑"><img src="img/s01.jpg" alt="粉色海葵間發著光的大珍珠與水晶宮殿" loading="lazy"></button>
+        <figcaption><h3>孕珠苑<em>PEARL GARDEN</em></h3><p>海葵之間躺著發光的珍珠。居民說，龍宮所有新的生命都是從這裡來的。</p></figcaption></figure>
+      <figure class="scene"><button data-full="img/s17.jpg" aria-label="放大 龍王殿"><img src="img/s17.jpg" alt="盤龍石柱與紅毯通往王座的金色大殿" loading="lazy"></button>
+        <figcaption><h3>龍王殿<em>THRONE</em></h3><p>正殿。龍王已經二十多年沒有踏出這裡一步。</p></figcaption></figure>
+      <figure class="scene"><button data-full="img/s21.jpg" aria-label="放大 玉匣之間"><img src="img/s21.jpg" alt="靜止水面上的祭壇，供著一只發光的玉匣" loading="lazy"></button>
+        <figcaption><h3>玉匣之間<em>THE STILL ROOM</em></h3><p>宮殿的最深處，水是靜止的。匣子裡封著龍宮的某樣東西。沒有人願意告訴你是什麼。</p></figcaption></figure>
+    </div>
+
+    <div class="cast">
+      <div class="castlabel">龍宮的人</div>
+
+      <article class="char pearl" id="sepian">
+        <button type="button" class="portrait has" data-full="img/sepian-f.webp" data-name="瑟皮安" aria-label="查看 瑟皮安 全身立繪"><img class="bust" src="img/sepian-b.jpg" alt="瑟皮安 頭像" loading="lazy"><img class="body" src="img/sepian-f.webp" alt="" loading="lazy"><span class="ns">滑過看全身・點擊放大</span></button>
+        <div>
+          <div class="who"><span class="role">龍宮使者・八腕館主人</span><h3>瑟皮安<span>SEPIAN</span></h3></div>
+          <ul class="tags"><li>數百歲</li><li>紫短髮・粉眼</li><li>燕尾服・單片眼鏡</li><li>下半身是深紫章魚腕足</li><li>稱你「您」</li></ul>
+          <div class="bio">
+            <p>潮門前迎接你的紳士。禮貌、體貼，每一步都會先徵求你的同意，是整座龍宮裡最讓人放心的人。他會提醒你用假名，教你哪些宴席可以拒絕，哪些規矩不能碰。</p>
+            <p>數百年來，他引領過無數迷路的陸地人。他好像很懂得怎麼讓人安心地留下來。</p>
+          </div>
+          <blockquote>「下次暗潮，您還會來嗎？」</blockquote>
+        </div>
+      </article>
+
+      <article class="char dragon" id="thalassar">
+        <button type="button" class="portrait has" data-full="img/thalassar-f.webp" data-name="塔拉薩" aria-label="查看 塔拉薩 全身立繪"><img class="bust" src="img/thalassar-b.jpg" alt="塔拉薩 頭像" loading="lazy"><img class="body" src="img/thalassar-f.webp" alt="" loading="lazy"><span class="ns">滑過看全身・點擊放大</span></button>
+        <div>
+          <div class="who"><span class="role">龍宮之主・海龍王</span><h3>塔拉薩<span>THALASSAR</span></h3></div>
+          <ul class="tags"><li>千歲以上</li><li>海藍長髮・紅眼</li><li>龍角・龍鱗・龍尾</li><li>威嚴</li><li>佔有欲強</li></ul>
+          <div class="bio">
+            <p>統治龍宮千年的古龍，守著一座不會老的宮殿。第一次見到你時，他失神了很久。</p>
+            <p>他給你華服、珍珠和永不散的宴席。偶爾在醉後叫錯名字，隔天冷淡地道歉。他知道你是誰，也知道你不是誰，卻越來越不想讓你走。</p>
+          </div>
+          <blockquote>「……你跟他長得真像。」</blockquote>
+        </div>
+      </article>
+
+      <div class="minor dark" aria-label="龍宮的其他居民">
+        <div><b>龍宮侍從<span>ATTENDANTS</span></b>魚、蝦與水母族的侍從。恭敬又親暱，好像早就認識你。</div>
+        <div><b>深海異形<span>THE CURIOUS</span></b>有自己意識的觸手生物。會模仿人聲、會好奇，會跟著你回到更淺的地方。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- VOID -->
+<section class="zone z-void void" id="void" data-d0="-2" data-d1="-2" data-name="歸墟">
+  <div class="inner">
+    <div class="zhead">
+      <div class="depth"><span class="unmeasured">∞ m</span>　歸墟</div>
+      <h2>歸墟<small>WHAT LIES BENEATH THE PALACE</small></h2>
+      <p>龍宮的底下還有東西。一道沒有盡頭的裂縫，龍王鎮壓了它一千年。<br>你現在知道，剛才一路上看著你的是什麼了。</p>
+    </div>
+    <div class="scenes">
+      <figure class="scene"><button data-full="img/s18.jpg" aria-label="放大 歸墟"><img src="img/s18.jpg" alt="深淵兩側的岩壁上睜著巨大的眼睛，觸手垂落" loading="lazy"></button>
+        <figcaption><h3>歸墟<em>NO BOTTOM</em></h3><p>牠們一直都在。</p></figcaption></figure>
+    </div>
+    <div class="end">
+      <img src="img/porthole.webp" alt="生鏽的舷窗外，潛艇的探照燈照向海底的鳥居">
+      <h2>暗潮將至</h2>
+      <p>海淵之底是一張多人開放世界角色卡。你可以只在碧灘打撈還債，也可以一路潛到龍宮。要在哪裡停下來，由你決定。</p>
+      <div class="ledger" id="ledger">
+        <div class="lhead"><span>潮秤行・估價單</span><span>經手：莫蒂默</span></div>
+        <table><thead><tr><th>品項</th><th>出處</th><th>估價</th></tr></thead><tbody id="lBody"><tr><td colspan="3" class="empty">貨艙是空的。往回潛，深海裡有發著微光的東西，點一下就能撈起來。</td></tr></tbody></table>
+        <div class="ltotal"><span>本次估價合計</span><strong id="lSum">0 貝</strong></div>
+        <div class="ltotal debt"><span>龜甲打撈公司 剩餘債務</span><strong id="lDebt">500,000 貝</strong></div>
+        <p class="lnote" id="lNote">「空手回來？利息可不會等你。」</p>
+      </div>
+      <p class="small">GUA.CHAT ・ 女性向 ・ 深海恐怖 ・ 潮曆 103 年</p>
+      <a class="btn ghost" href="#top" id="surface">緊急上浮</a>
+    </div>
+  </div>
+</section>
+
+<dialog class="lb" id="lb"><button type="button" id="lbx" aria-label="關閉">✕</button><img id="lbi" alt=""><p id="lbp"></p></dialog>
+
+<script>
+(function(){
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const zones=[...document.querySelectorAll('[data-d0]')];
+const $=id=>document.getElementById(id);
+let depth=0, zoneIdx=0, inAir=true, haunted=false; let setHaunted=()=>{};
+const audio={on:false,ac:null};
+
+/* ---------- depth rail ---------- */
+const rail=$('rail'), mk=$('mk');
+const railZones=zones.slice(1);
+railZones.forEach((z,i)=>{
+  const a=document.createElement('a'); a.href='#'+z.id; a.style.top=(i/(railZones.length-1)*100)+'%';
+  a.innerHTML='<span>'+z.dataset.name+'</span>'; rail.appendChild(a);
+});
+const railLinks=[...rail.querySelectorAll('a')];
+
+/* ---------- depth readout ---------- */
+function fmt(n){return String(Math.round(n)).padStart(4,'0')}
+function update(){
+  const mid=innerHeight*0.5; let idx=0, prog=0;
+  zones.forEach((z,i)=>{const r=z.getBoundingClientRect(); if(r.top<=mid){idx=i; prog=Math.min(1,Math.max(0,(mid-r.top)/r.height));}});
+  zoneIdx=idx; const z=zones[idx];
+  const d0=+z.dataset.d0, d1=+z.dataset.d1;
+  inAir = z.hasAttribute('data-air');
+  let label=z.dataset.name;
+  if(d0>=0){
+    depth=d0+(d1-d0)*prog;
+    $('dD').textContent=fmt(depth)+' m';
+    $('dP').textContent=(1+depth/10).toFixed(1)+' atm';
+    const t= depth<200 ? 17-depth*0.04 : depth<1000 ? 9-(depth-200)*0.005 : Math.max(1.5,5-(depth-1000)*0.0008);
+    $('dT').textContent=t.toFixed(1)+' °C';
+  }else if(d0===-1){
+    depth=6500; $('dD').textContent='—— m'; $('dP').textContent='0.0 atm ?'; $('dT').textContent='24.0 °C ?';
+  }else{
+    depth=9999; $('dD').textContent='∞ m'; $('dP').textContent='ERR'; $('dT').textContent='ERR';
+  }
+  $('dL').textContent=label;
+  // rail marker
+  const ri=Math.max(0,idx-1); const top=(ri+(idx===0?0:prog))/(railZones.length-1)*100;
+  mk.style.top=Math.min(100,top)+'%';
+  railLinks.forEach((a,i)=>a.classList.toggle('on',i===ri));
+  if(audio.on) audio.setDepth(depth);
+  if(depth>=6500) setHaunted(true); else if(haunted && zoneIdx<=3) setHaunted(false);
+}
+addEventListener('scroll',update,{passive:true}); addEventListener('resize',update); update();
+
+/* ---------- bubbles ---------- */
+const cv=$('bubbles'), cx=cv.getContext('2d'); let W,H,dpr=Math.min(2,devicePixelRatio||1); const bubbles=[];
+function size(){W=cv.width=innerWidth*dpr;H=cv.height=innerHeight*dpr;}
+size(); addEventListener('resize',size);
+function spawn(y){
+  const big=Math.random()<.08;
+  bubbles.push({x:Math.random()*W, y:y??H+20*dpr, r:(big?5+Math.random()*7:1+Math.random()*3)*dpr, v:(big?.6:.35+Math.random()*.6)*dpr, ph:Math.random()*6.28, w:.4+Math.random()*1.2});
+}
+function frame(){
+  cx.clearRect(0,0,W,H);
+  const target = inAir&&zoneIdx===1 ? 0 : zoneIdx>=7 ? 18 : 46;
+  if(bubbles.length<target && Math.random()<.25) spawn();
+  for(let i=bubbles.length-1;i>=0;i--){
+    const b=bubbles[i]; b.y-=b.v; b.ph+=.03; b.x+=Math.sin(b.ph)*b.w*.4*dpr;
+    if(b.y<-20){bubbles.splice(i,1);continue;}
+    const g=cx.createRadialGradient(b.x-b.r*.3,b.y-b.r*.3,b.r*.1,b.x,b.y,b.r);
+    g.addColorStop(0,'rgba(255,255,255,.55)'); g.addColorStop(.6,'rgba(190,240,245,.10)'); g.addColorStop(1,'rgba(210,250,255,.45)');
+    cx.beginPath(); cx.arc(b.x,b.y,b.r,0,6.283); cx.fillStyle=g; cx.fill();
+  }
+  requestAnimationFrame(frame);
+}
+if(!reduce){for(let i=0;i<20;i++) spawn(Math.random()*H); requestAnimationFrame(frame);}
+
+/* ---------- watchers: eyes & light points ---------- */
+const layer=$('watchers'); let mx=innerWidth/2, my=innerHeight/2;
+addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY;},{passive:true});
+const irises=[['#ffd36b','#ffb45c'],['#c8ff9a','#7dffb0'],['#ff6a5c','#d2564a'],['#e9f6ff','#9fe8ff'],['#f3d1ff','#c77dff']];
+const eyesLive=[];
+function placeXY(){
+  // prefer the side gutters on wide screens so eyes peek from behind the content
+  const wide=innerWidth>1200, side=Math.random()<.5;
+  const x = wide ? (side? 20+Math.random()*((innerWidth-1120)/2-60) : innerWidth-(innerWidth-1120)/2+20+Math.random()*((innerWidth-1120)/2-80)) : Math.random()*(innerWidth-80)+10;
+  return [Math.max(10,x), 80+Math.random()*(innerHeight-200)];
+}
+function spawnEye(){
+  const [x,y]=placeXY(); const big=depth>=6500 && Math.random()<.5;
+  const [c,glow]=irises[Math.floor(Math.random()*irises.length)];
+  const e=document.createElement('div'); e.className='eye';
+  const w=big?70+Math.random()*50:22+Math.random()*24;
+  e.style.cssText=`left:${x}px;top:${y}px;--iris:${c};--glow:${glow};--w:${w}px;--h:${w*.38}px;--gap:${w*.6}px;--bl:${3+Math.random()*4}s;--op:${.45+Math.random()*.4}`;
+  e.innerHTML='<i></i><i></i>'; layer.appendChild(e); eyesLive.push(e);
+  requestAnimationFrame(()=>e.classList.add('show'));
+  const life=3500+Math.random()*4500;
+  setTimeout(()=>e.classList.remove('show'),life);
+  setTimeout(()=>{e.remove(); eyesLive.splice(eyesLive.indexOf(e),1);},life+2600);
+}
+function spawnMotes(){
+  const [x,y]=placeXY(); const colors=['#7dffe9','#9fd7ff','#ffcf7a','#d8a6ff'];
+  const n=1+Math.floor(Math.random()*3), c=colors[Math.floor(Math.random()*colors.length)];
+  for(let i=0;i<n;i++){
+    const m=document.createElement('span'); m.className='mote';
+    m.style.cssText=`left:${x+i*(10+Math.random()*30)}px;top:${y+Math.random()*30}px;--c:${c}`;
+    layer.appendChild(m); requestAnimationFrame(()=>m.classList.add('show'));
+    const life=2500+Math.random()*3000; setTimeout(()=>m.classList.remove('show'),life); setTimeout(()=>m.remove(),life+2200);
+  }
+}
+function look(){
+  eyesLive.forEach(e=>{const r=e.getBoundingClientRect(); const dx=Math.max(-1,Math.min(1,(mx-r.left)/400)); e.style.setProperty('--lx',(dx*6)+'px');});
+  setTimeout(look,120);
+}
+function watchLoop(){
+  if(!inAir && !document.hidden){
+    if(depth>=200 && Math.random()<(depth>=1000?.7:.5)) spawnMotes();
+    const eyeChance = depth>=9999 ? .95 : depth>=4000 ? .6 : depth>=1000 ? .38 : depth>=200 ? .1 : 0;
+    if(Math.random()<eyeChance) spawnEye();
+  }
+  const wait = depth>=9999 ? 900 : depth>=1000 ? 2600 : 4200;
+  setTimeout(watchLoop, wait+Math.random()*2500);
+}
+if(!reduce){watchLoop(); look();}
+
+/* ---------- sonar ping visual ---------- */
+const radar=$('radar'), blip=$('blip');
+function pingVisual(){
+  radar.classList.remove('ping'); void radar.offsetWidth; radar.classList.add('ping');
+  if(depth>=1000 && Math.random()<.6){
+    blip.style.left=(10+Math.random()*34)+'px'; blip.style.top=(10+Math.random()*34)+'px'; blip.style.opacity=1;
+    setTimeout(()=>blip.style.opacity=0,1400);
+  }
+}
+let visualPingTimer=setInterval(()=>{ if(!audio.on) pingVisual(); },6000);
+
+/* ---------- audio: procedural deep-sea ambience ---------- */
+function impulse(ac,sec,decay){
+  const len=ac.sampleRate*sec, b=ac.createBuffer(2,len,ac.sampleRate);
+  for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,decay);}
+  return b;
+}
+function brown(ac,sec){
+  const len=ac.sampleRate*sec,b=ac.createBuffer(1,len,ac.sampleRate),d=b.getChannelData(0);let last=0;
+  for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*3.5;}
+  return b;
+}
+audio.init=function(){
+  const ac=this.ac=new (window.AudioContext||window.webkitAudioContext)();
+  const master=this.master=ac.createGain(); master.gain.value=0; master.connect(ac.destination);
+  const rev=ac.createConvolver(); rev.buffer=impulse(ac,5,2.2); const revG=ac.createGain(); revG.gain.value=.55; rev.connect(revG); revG.connect(master);
+  const lp=this.lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=1400; lp.Q.value=.7; lp.connect(master); lp.connect(rev);
+  this.rev=rev;
+  // drone
+  const droneG=ac.createGain(); droneG.gain.value=.16; droneG.connect(lp);
+  [[55,'sine',.9],[55.35,'sine',.7],[82.4,'triangle',.25],[110.2,'sine',.12]].forEach(([f,t,g])=>{
+    const o=ac.createOscillator(); o.type=t; o.frequency.value=f; const gg=ac.createGain(); gg.gain.value=g;
+    const l=ac.createOscillator(); l.frequency.value=.05+Math.random()*.08; const lg=ac.createGain(); lg.gain.value=g*.35; l.connect(lg); lg.connect(gg.gain); l.start();
+    o.connect(gg); gg.connect(droneG); o.start();
+  });
+  // tension: minor second that fades in with depth
+  const tens=this.tens=ac.createGain(); tens.gain.value=0; tens.connect(lp);
+  [58.27,77.78,116.5].forEach(f=>{const o=ac.createOscillator();o.type='sine';o.frequency.value=f;o.connect(tens);o.start();});
+  // ocean rumble
+  const n=ac.createBufferSource(); n.buffer=brown(ac,8); n.loop=true;
+  const nf=this.nf=ac.createBiquadFilter(); nf.type='lowpass'; nf.frequency.value=500;
+  const ng=ac.createGain(); ng.gain.value=.5; const sw=ac.createOscillator(); sw.frequency.value=.08; const swg=ac.createGain(); swg.gain.value=.25; sw.connect(swg); swg.connect(ng.gain); sw.start();
+  n.connect(nf); nf.connect(ng); ng.connect(master); ng.connect(rev); n.start();
+  this.pingLoop(); this.groanLoop(); this.creakLoop();
+};
+audio.ping=function(){
+  const ac=this.ac,t=ac.currentTime, deep=depth>=1000;
+  const f= deep?1150:1320;
+  [0,1.25].forEach((dt,k)=>{
+    const o=ac.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(f,t+dt); o.frequency.exponentialRampToValueAtTime(f*.985,t+dt+1.5);
+    const g=ac.createGain(); const peak=k? (deep?.05:.03) : .14;
+    g.gain.setValueAtTime(0,t+dt); g.gain.linearRampToValueAtTime(peak,t+dt+.01); g.gain.exponentialRampToValueAtTime(.0001,t+dt+2.2);
+    o.connect(g); g.connect(this.master); g.connect(this.rev); o.start(t+dt); o.stop(t+dt+2.4);
+  });
+  pingVisual();
+};
+audio.pingLoop=function(){
+  if(this.on) this.ping();
+  const gap = depth>=9999? 9000 : depth>=1000 ? 7500 : 6000;
+  this.pt=setTimeout(()=>this.pingLoop(),gap);
+};
+audio.groan=function(){ // distant whale/creature
+  const ac=this.ac,t=ac.currentTime, f0=90+Math.random()*80;
+  const o=ac.createOscillator(); o.type='sawtooth'; o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f0*(.5+Math.random()*.3),t+4);
+  const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=f0*2; bp.Q.value=6;
+  const g=ac.createGain(); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.05+Math.min(.07,depth/60000),t+1.2); g.gain.linearRampToValueAtTime(0,t+4.5);
+  o.connect(bp); bp.connect(g); g.connect(this.rev); g.connect(this.lp); o.start(t); o.stop(t+5);
+};
+audio.groanLoop=function(){
+  if(this.on && depth>=200 && Math.random()<(depth>=1000?.8:.4)) this.groan();
+  this.gt=setTimeout(()=>this.groanLoop(),9000+Math.random()*14000);
+};
+audio.creak=function(){ // hull stress
+  const ac=this.ac,t=ac.currentTime;
+  const o=ac.createOscillator(); o.type='square'; o.frequency.setValueAtTime(40+Math.random()*30,t); o.frequency.linearRampToValueAtTime(25+Math.random()*20,t+.8);
+  const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=600+Math.random()*500; bp.Q.value=12;
+  const g=ac.createGain(); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.06,t+.1); g.gain.exponentialRampToValueAtTime(.0001,t+1);
+  o.connect(bp); bp.connect(g); g.connect(this.master); g.connect(this.rev); o.start(t); o.stop(t+1.1);
+};
+audio.creakLoop=function(){
+  if(this.on && depth>=1000 && depth<6500 && Math.random()<.5) this.creak();
+  this.ct=setTimeout(()=>this.creakLoop(),7000+Math.random()*9000);
+};
+audio.setDepth=function(d){
+  if(!this.ac) return; const t=this.ac.currentTime, k=Math.min(1,d/6000);
+  const cut = d>=9999 ? 260 : d>=6500 ? 900 : 1400-k*1050;
+  this.lp.frequency.setTargetAtTime(cut,t,.8);
+  this.nf.frequency.setTargetAtTime(d>=6500?260:500-k*300,t,.8);
+  this.tens.gain.setTargetAtTime(d>=9999?.09 : d>=6500?.015 : Math.max(0,(d-800)/6000)*.07,t,1.5);
+};
+audio.toggle=function(force){
+  const want = force ?? !this.on;
+  if(want){ if(!this.ac) this.init(); this.ac.resume(); this.on=true; this.setDepth(depth);
+    this.master.gain.setTargetAtTime(.85,this.ac.currentTime,.8);
+  }else if(this.ac){ this.on=false; this.master.gain.setTargetAtTime(0,this.ac.currentTime,.3); }
+  this.on=want; const b=$('bgm'); b.setAttribute('aria-pressed',want); $('bgmT').textContent= want?'BGM 開':'BGM 關';
+};
+$('bgm').addEventListener('click',()=>{audio.toggle(); if(!radio.hidden) tune();});
+$('dive').addEventListener('click',()=>{ audio.toggle(true); $('harbor').scrollIntoView({behavior:reduce?'auto':'smooth'}); });
+$('surface').addEventListener('click',e=>{e.preventDefault(); scrollTo({top:0,behavior:reduce?'auto':'smooth'});});
+
+
+/* ---------- scene effects: parallax, caustics, ripples ---------- */
+const sceneBtns=[...document.querySelectorAll('.scene button')];
+sceneBtns.forEach(b=>{
+  b.insertAdjacentHTML('beforeend','<span class="caustic"></span><span class="tick"></span>');
+  let last=0;
+  const drop=(e)=>{const now=performance.now(); if(now-last<140||reduce) return; last=now;
+    const r=b.getBoundingClientRect(); const d=document.createElement('span'); d.className='ripple';
+    d.style.left=(e.clientX-r.left)+'px'; d.style.top=(e.clientY-r.top)+'px'; b.appendChild(d); setTimeout(()=>d.remove(),1700);};
+  b.addEventListener('pointerenter',drop); b.addEventListener('pointermove',drop);
+});
+let parTick=false;
+function parallax(){parTick=false; if(reduce) return; const vh=innerHeight;
+  sceneBtns.forEach(b=>{const r=b.getBoundingClientRect(); if(r.bottom<-50||r.top>vh+50) return;
+    const p=(r.top+r.height/2-vh/2)/vh; b.firstElementChild.style.setProperty('--py',(p*-38).toFixed(1)+'px');});}
+addEventListener('scroll',()=>{if(!parTick){parTick=true;requestAnimationFrame(parallax);}},{passive:true}); parallax();
+
+/* ---------- logo sheen on load ---------- */
+const logo=$('logo'); function flashLogo(){logo.classList.add('flash'); setTimeout(()=>logo.classList.remove('flash'),1400);}
+
+/* ---------- tentacles creeping in from the edges ---------- */
+const tc=$('tentacles'), tx=tc.getContext('2d'); let TW,TH;
+function tsize(){TW=tc.width=innerWidth*dpr;TH=tc.height=innerHeight*dpr;} tsize(); addEventListener('resize',tsize);
+const tents=[
+  {side:'l',y:.78,tilt:-.35,k:1.0,ph:0},{side:'l',y:.32,tilt:.25,k:.75,ph:2.1},
+  {side:'r',y:.62,tilt:.3,k:.95,ph:4.2},{side:'r',y:.18,tilt:-.2,k:.65,ph:1.3},
+  {side:'b',x:.22,tilt:.35,k:.9,ph:3.3,deep:true},{side:'b',x:.8,tilt:-.4,k:1.05,ph:5.1,deep:true},
+  {side:'l',y:.55,tilt:0,k:1.2,ph:.7,deep:true},{side:'r',y:.88,tilt:-.1,k:1.15,ph:2.8,deep:true}
+];
+let reach=0, tt=0;
+function targetReach(){
+  if(haunted && !inAir) return Math.max(.38, depth>=9999?.62:.38);
+  if(inAir||depth<1000) return 0;
+  if(depth>=9999) return .62; if(depth>=6500) return .16;
+  if(depth<4000) return .1+(depth-1000)/3000*.2;
+  return .3+(depth-4000)/2000*.14;
+}
+function drawTent(o,t){
+  const m=Math.min(TW,TH); let bx,by,dir;
+  if(o.side==='l'){bx=-10*dpr;by=o.y*TH;dir=0;} else if(o.side==='r'){bx=TW+10*dpr;by=o.y*TH;dir=Math.PI;} else {bx=o.x*TW;by=TH+10*dpr;dir=-Math.PI/2;}
+  if(o.deep && depth<9999) return;
+  const breathe=1+.1*Math.sin(t*.45+o.ph)+.06*Math.sin(t*1.3+o.ph*2);
+  const L=reach*m*1.25*o.k*breathe, N=42, seg=L/N, baseW=(innerWidth<600?14:24)*dpr*o.k;
+  // bend toward the pointer when near
+  const mxp=mx*dpr, myp=my*dpr;
+  let a=dir+o.tilt, x=bx, y=by; const pts=[];
+  for(let i=0;i<=N;i++){
+    const f=i/N;
+    pts.push([x,y,a]);
+    const want=Math.atan2(myp-y,mxp-x); let diff=want-a; diff=Math.atan2(Math.sin(diff),Math.cos(diff));
+    const pull= Math.hypot(mxp-x,myp-y)<L*1.1 ? .012*f : 0;
+    a+=Math.sin(t*.8+o.ph-i*.2)*.05*(.3+f)+Math.pow(f,4)*.5*Math.sin(t*.6+o.ph)+diff*pull;
+    x+=Math.cos(a)*seg; y+=Math.sin(a)*seg;
+  }
+  const L1=[],R1=[];
+  pts.forEach(([x,y,a],i)=>{const f=i/N, w=baseW*Math.pow(1-f,.85)+.6*dpr; const nx=-Math.sin(a), ny=Math.cos(a); L1.push([x+nx*w,y+ny*w]); R1.push([x-nx*w,y-ny*w]);});
+  tx.beginPath(); tx.moveTo(L1[0][0],L1[0][1]); L1.forEach(p=>tx.lineTo(p[0],p[1])); for(let i=R1.length-1;i>=0;i--) tx.lineTo(R1[i][0],R1[i][1]); tx.closePath();
+  const g=tx.createLinearGradient(bx,by,pts[N][0],pts[N][1]); g.addColorStop(0,'#03070b'); g.addColorStop(.7,'#0a1820'); g.addColorStop(1,'#13232c');
+  tx.fillStyle=g; tx.fill();
+  tx.strokeStyle='rgba(120,205,220,.16)'; tx.lineWidth=1.2*dpr; tx.stroke();
+  // suckers along the underside
+  tx.fillStyle='rgba(214,160,200,.16)';
+  for(let i=3;i<N-2;i+=2){const [x,y,a]=pts[i], f=i/N, w=baseW*Math.pow(1-f,.85); const nx=-Math.sin(a), ny=Math.cos(a), r=Math.max(.8*dpr,w*.32);
+    tx.beginPath(); tx.ellipse(x-nx*w*.55,y-ny*w*.55,r,r*.7,a,0,6.283); tx.fill();}
+}
+function tentFrame(){
+  tt+=1/60; reach+= (targetReach()-reach)*.012;
+  tx.clearRect(0,0,TW,TH);
+  if(reach>.005 && !document.hidden){ tx.globalAlpha=Math.min(1,reach*4); tents.forEach(o=>drawTent(o,tt)); tx.globalAlpha=1; }
+  requestAnimationFrame(tentFrame);
+}
+if(!reduce) requestAnimationFrame(tentFrame);
+
+
+/* ---------- sub diagram highlight ---------- */
+const sd=$('subdiag');
+sd.querySelectorAll('[data-p]').forEach(el=>{
+  const n=el.dataset.p;
+  el.addEventListener('pointerenter',()=>{sd.className='subdiag hl-'+n; sd.querySelectorAll('.sdlegend li').forEach(li=>li.classList.toggle('on',li.dataset.p===n));});
+  el.addEventListener('pointerleave',()=>{sd.className='subdiag'; sd.querySelectorAll('.sdlegend li').forEach(li=>li.classList.remove('on'));});
+});
+
+/* ---------- custom cursor ---------- */
+if(matchMedia('(pointer:fine)').matches){
+  const cur=$('cur'), root=document.documentElement; root.classList.add('cc');
+  let lastB=0, px=-99, py=-99;
+  addEventListener('pointermove',e=>{
+    cur.style.transform=`translate(${e.clientX}px,${e.clientY}px)`;
+    const t=e.target.closest&&e.target.closest('a,button,[tabindex],.sdlegend li,[data-p]');
+    cur.classList.toggle('hot',!!t);
+    const dark=!!(e.target.closest&&e.target.closest('.z-harbor')) && !(e.target.closest('.char,.minor,.scene button'));
+    cur.classList.toggle('dark',dark);
+    const now=performance.now(), dist=Math.hypot(e.clientX-px,e.clientY-py);
+    if(!reduce && now-lastB>45 && dist>3){ lastB=now; px=e.clientX; py=e.clientY;
+      const b=document.createElement('span'); b.className='cb'+(dark?' dark':''); const r=2+Math.random()*4;
+      b.style.cssText=`left:${e.clientX-r+(Math.random()*10-5)}px;top:${e.clientY-r+4}px;width:${r*2}px;height:${r*2}px;--dx:${(Math.random()*16-8).toFixed(1)}px`;
+      document.body.appendChild(b); setTimeout(()=>b.remove(),1150);
+    }
+  },{passive:true});
+  document.addEventListener('pointerleave',()=>cur.style.transform='translate(-99px,-99px)');
+  const lbEl=$('lb');
+  new MutationObserver(()=>root.classList.toggle('cc',!lbEl.open)).observe(lbEl,{attributes:true,attributeFilter:['open']});
+}
+
+
+/* ---------- haunted ascent ---------- */
+const hud=document.querySelector('.hud'), hauntEl=$('haunt'), veil=$('rgbveil'), nz=$('noise');
+(function(){ // noise texture
+  const c=document.createElement('canvas'), w=200; c.width=c.height=w; const g=c.getContext('2d'), im=g.createImageData(w,w);
+  for(let i=0;i<im.data.length;i+=4){const v=Math.random()*255; im.data[i]=v; im.data[i+1]=v*.35; im.data[i+2]=v*.4; im.data[i+3]=Math.random()<.5?255:0;}
+  g.putImageData(im,0,0); nz.style.backgroundImage='url('+c.toDataURL()+')'; nz.style.backgroundSize='200px 200px';
+})();
+const pleas=['留下來吧','別走','回來','你要去哪裡？','上面什麼都沒有','我們會一直等你','再待一夜就好','回頭看看我們','這裡才是你的家','您回來了，為什麼又要走？','不要丟下我','好冷','你答應過的','海會記得你','留下來','留下來','留下來'];
+let lastY=scrollY, ghostT=0, idleT=0, layerTxt='';
+setHaunted=function(v){
+  if(haunted===v) return; haunted=v; hud.classList.toggle('red',v);
+  if(!v){veil.classList.remove('on'); nz.classList.remove('on'); hauntEl.innerHTML='';}
+};
+function ghost(){
+  if(hauntEl.childElementCount>14) return;
+  const t=pleas[Math.floor(Math.random()*pleas.length)];
+  const e=document.createElement('div'); e.className='plea'; e.textContent=t; e.dataset.t=t;
+  const size=22+Math.random()*Math.random()*64;
+  e.style.cssText=`left:${Math.random()*85}%;top:${8+Math.random()*80}%;font-size:${size}px;--r:${(Math.random()*8-4).toFixed(1)}deg;--jx:${(Math.random()*6-3).toFixed(1)}px`;
+  hauntEl.appendChild(e); setTimeout(()=>e.remove(),1850);
+  if(audio.on && Math.random()<.35) audio.sting();
+}
+addEventListener('scroll',()=>{
+  const dy=scrollY-lastY; lastY=scrollY;
+  if(!haunted || dy>=0) return;
+  veil.classList.add('on'); nz.classList.add('on');
+  const now=performance.now(); if(now-ghostT>90){ghostT=now; ghost(); if(Math.random()<.4) ghost();}
+  $('dL').textContent= Math.random()<.5 ? '留下來' : '回頭';
+  clearTimeout(idleT); idleT=setTimeout(()=>{veil.classList.remove('on'); nz.classList.remove('on'); update();},500);
+},{passive:true});
+audio.sting=function(){
+  const ac=this.ac,t=ac.currentTime;
+  [155.6,164.8,233.1].forEach(f=>{const o=ac.createOscillator(); o.type='sawtooth'; o.frequency.setValueAtTime(f,t); o.frequency.linearRampToValueAtTime(f*.94,t+.9);
+    const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=900;
+    const g=ac.createGain(); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.035,t+.03); g.gain.exponentialRampToValueAtTime(.0001,t+1);
+    o.connect(lp); lp.connect(g); g.connect(this.master); g.connect(this.rev); o.start(t); o.stop(t+1.1);});
+};
+update();
+
+
+/* ---------- toast ---------- */
+const toastEl=$('toast'); let toastT=0;
+function toast(t,ms){toastEl.textContent=t; toastEl.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>toastEl.classList.remove('show'),ms||2600);}
+
+/* ---------- hidden sonar contacts ---------- */
+const SVG={
+ eel:'<svg viewBox="0 0 400 120"><path d="M10 70C60 20 110 110 170 60S280 10 330 55 390 80 395 60"/><path d="M395 60l-14-8m14 8l-12 10"/><circle cx="380" cy="58" r="3"/></svg>',
+ angler:'<svg viewBox="0 0 300 200"><path d="M40 110C60 50 160 40 220 90C240 105 250 120 240 135C190 170 90 170 40 110Z"/><path d="M220 90L280 60L270 130L240 135"/><path d="M80 110l10 14 10-14 10 14 10-14 10 14 10-14"/><path d="M110 60C100 20 60 10 40 30"/><circle cx="38" cy="32" r="6"/><circle cx="140" cy="88" r="7"/></svg>',
+ whale:'<svg viewBox="0 0 500 160"><path d="M20 90C80 30 300 30 400 70L480 40L460 95L490 140L400 110C300 150 80 150 20 90Z"/><circle cx="90" cy="80" r="4"/><path d="M60 110C120 120 180 120 240 112"/></svg>',
+ eye:'<svg viewBox="0 0 400 180"><path d="M10 90C110 -10 290 -10 390 90C290 190 110 190 10 90Z"/><circle cx="200" cy="90" r="55"/><ellipse cx="200" cy="90" rx="10" ry="50"/></svg>',
+ torii:'<svg viewBox="0 0 300 200"><path d="M20 30Q150 10 280 30M40 50H260M70 30V190M230 30V190M130 50V75H170V50"/></svg>',
+ hand:'<svg viewBox="0 0 300 260"><path d="M120 250V150C90 120 60 90 40 40M150 150C140 100 130 60 120 10M175 150C180 100 185 60 200 15M195 160C220 120 240 90 270 60M120 250H200V160"/></svg>'
+};
+const SIGS=[
+ ['shallow',{l:70,t:8,w:220,k:'whale',txt:'生物反應・體長 22 m・溫和'}],
+ ['twilight',{l:2,t:40,w:300,k:'eel',txt:'生物反應・體長 31 m・跟隨中'}],
+ ['twilight',{l:72,t:10,w:180,k:'torii',txt:'人造結構・深度 900 m'}],
+ ['midnight',{l:68,t:30,w:240,k:'angler',txt:'光源反應・非本艇'}],
+ ['midnight',{l:4,t:70,w:280,k:'eye',txt:'生物反應・體長 不明'}],
+ ['abyssal',{l:60,t:5,w:260,k:'hand',txt:'接觸・就在艇殼外'}],
+ ['palace',{l:3,t:30,w:220,k:'eye',txt:'反應：全部朝向你'}],
+ ['void',{l:65,t:20,w:360,k:'eye',txt:'反應：∞',red:1}],
+ ['void',{l:2,t:60,w:300,k:'hand',txt:'牠們想要你',red:1}]
+];
+const sigEls=SIGS.map(([z,o])=>{const e=document.createElement('div'); e.className='sig'+(o.red?' red':''); e.style.cssText=`left:${o.l}%;top:${o.t}%;width:min(${o.w}px,40vw)`;
+  e.innerHTML=SVG[o.k]+'<div>'+o.txt+'</div>'; $(z).appendChild(e); return e;});
+
+/* ---------- salvage ---------- */
+const LOOT=[
+ {id:'watch',z:'shallow',l:5,t:32,c:'#ffd27a',name:'銅懷錶',from:'白骨灘',v:120,msg:'指針停在三點十七分。'},
+ {id:'chest',z:'shallow',l:94,t:78,c:'#ffd27a',name:'上鎖的鐵箱',from:'鯨墓礁',v:450,msg:'很重。裡面有東西在滾動。'},
+ {id:'jelly',z:'twilight',l:4,t:68,c:'#9fe8ff',name:'發光水母核',from:'薄暮層',v:300,msg:'離開水以後，它還在發光。'},
+ {id:'mirror',z:'midnight',l:95,t:18,c:'#7dffb0',name:'龍紋銅鏡',from:'墨淵層',v:-1,msg:'鏡子裡的你，慢了半拍才眨眼。'},
+ {id:'photo',z:'midnight',l:5,t:86,c:'#ffcf7a',name:'泛黃的舊照片',from:'燈籠魚的巢',v:15,msg:'照片上的人，臉被小心地擦乾淨了。'},
+ {id:'shell',z:'abyssal',l:95,t:55,c:'#c8ff9a',name:'異形甲殼',from:'無底層',v:2200,msg:'內側還是溫的。'},
+ {id:'pearl',z:'palace',l:4,t:14,c:'#f3d1ff',name:'夜光珠',from:'珊瑚町',v:5000,msg:'侍從說：「這本來就是您的。」'},
+ {id:'scale',z:'void',l:6,t:42,c:'#ff8a7a',name:'刻著名字的鱗片',from:'歸墟',v:-2,msg:'上面刻的名字，你好像在哪裡聽過。'}
+];
+let hold=[]; try{hold=JSON.parse(localStorage.getItem('abyss-hold')||'[]')}catch(e){}
+const lootEls=LOOT.map(o=>{
+  if(hold.includes(o.id)) return null;
+  const b=document.createElement('button'); b.type='button'; b.className='loot'; b.dataset.name=o.name; b.setAttribute('aria-label','打撈 '+o.name);
+  b.style.cssText=`left:${o.l}%;top:${o.t}%;--lc:${o.c}`;
+  b.addEventListener('click',e=>{e.stopPropagation(); hold.push(o.id); try{localStorage.setItem('abyss-hold',JSON.stringify(hold))}catch(_){}
+    b.classList.add('got'); setTimeout(()=>b.remove(),900); toast('撈到：'+o.name+'。'+o.msg,3400); if(audio.on) audio.chime(); renderHold();});
+  $(o.z).appendChild(b); return b;}).filter(Boolean);
+function fmtB(n){return n.toLocaleString('en-US')+' 貝'}
+function renderHold(){
+  $('dC').textContent=hold.length+' / '+LOOT.length;
+  const items=LOOT.filter(o=>hold.includes(o.id)); const body=$('lBody');
+  if(!items.length) return;
+  let sum=0; body.innerHTML=items.map(o=>{let v; if(o.v===-1) v='<td class="no">拒收</td>'; else if(o.v===-2) v='<td class="no">不敢估</td>'; else {sum+=o.v; v='<td>'+fmtB(o.v)+'</td>';} return '<tr><td>'+o.name+'</td><td>'+o.from+'</td>'+v+'</tr>';}).join('');
+  $('lSum').textContent=fmtB(sum); $('lDebt').textContent=fmtB(500000-sum);
+  const note = hold.includes('scale') ? '莫蒂默盯著那片鱗看了很久，把它推回給你：「收好。別讓任何人看見。」'
+    : hold.includes('mirror') ? '「龍紋的東西我不收。那會招東西上門。」'
+    : sum>5000 ? '「不錯的貨。不過你潛得太深了，眼睛的顏色好像變了。」'
+    : '「就這些？照這個速度，你得還上一百年。」';
+  $('lNote').textContent=note;
+}
+renderHold();
+
+/* ---------- click to ping ---------- */
+document.addEventListener('click',e=>{
+  if(e.target.closest('a,button,input,dialog,.hud,.radio,.char,.loot')) return;
+  if(inAir) return;
+  const x=e.clientX,y=e.clientY;
+  ['','b'].forEach(c=>{const w=document.createElement('div'); w.className='swave '+c; w.style.left=x+'px'; w.style.top=y+'px'; document.body.appendChild(w); setTimeout(()=>w.remove(),2100);});
+  if(audio.on) audio.ping(); else pingVisual();
+  setTimeout(()=>{
+    const R=Math.max(340,innerWidth*.35); let hits=0;
+    [...sigEls,...document.querySelectorAll('.loot')].forEach(el=>{const r=el.getBoundingClientRect(); const cx=r.left+r.width/2, cy=r.top+r.height/2;
+      if(Math.hypot(cx-x,cy-y)<R && r.bottom>0 && r.top<innerHeight){hits++; el.classList.add('lit'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('lit'),3200);}});
+    if(hits){blip.style.left=(10+Math.random()*34)+'px'; blip.style.top=(10+Math.random()*34)+'px'; blip.style.opacity=1; setTimeout(()=>blip.style.opacity=0,1600);}
+  },350);
+});
+
+/* ---------- 深醉 ---------- */
+let dr=0, drShown=-1, warned90=false; const root2=document.documentElement;
+const hallLines=['留下來。','你聽見了嗎？有人在敲艇殼。','打開艙門，外面很溫暖。','這一段文字不是寫給你的。','你已經在這裡很久了。','上面已經沒有人在等你了。'];
+setInterval(()=>{
+  if(inAir) dr=Math.max(0,dr-10);
+  else{ const rate= depth>=9999?3 : depth>=6500?1.2 : depth>=4000?2.2 : depth>=1000?1.5 : depth>=200?.8 : .3; dr=Math.min(100,dr+rate*.25); }
+  const v=Math.floor(dr); if(v!==drShown){drShown=v; const el=$('dR'); el.textContent=String(v).padStart(2,'0'); el.classList.toggle('warn',v>=30&&v<60); el.classList.toggle('crit',v>=60);}
+  if(!reduce){root2.classList.toggle('dr1',dr>=30&&dr<60); root2.classList.toggle('dr2',dr>=60); }
+  root2.classList.toggle('dr3',dr>=90);
+  if(dr>=90&&!warned90){warned90=true; toast('艙門的把手……好溫暖。',3500);} if(dr<80) warned90=false;
+},250);
+(function hallu(){
+  if(dr>=60 && !document.hidden){
+    const ps=[...document.querySelectorAll('.zone p')].filter(p=>{const r=p.getBoundingClientRect(); return r.top>80&&r.bottom<innerHeight-40&&!p.closest('.ledger');});
+    const p=ps[Math.floor(Math.random()*ps.length)];
+    if(p && !p.dataset.orig){p.dataset.orig=p.innerHTML; p.textContent=hallLines[Math.floor(Math.random()*hallLines.length)]; p.classList.add('halluc');
+      setTimeout(()=>{p.innerHTML=p.dataset.orig; delete p.dataset.orig; p.classList.remove('halluc');},1300);}
+  }
+  setTimeout(hallu,dr>=90?2500:4500+Math.random()*3000);
+})();
+
+/* ---------- radio ---------- */
+const radio=$('radio'), dial=$('dial'), rSub=$('rSub'), rBtn=$('radioBtn');
+const ST=[
+ {f:315,who:'沉鐘港氣象台',ok:()=>depth<1000&&!haunted,lines:['沉鐘港氣象台。今日白潮：上午五時十分、下午五時四十分。','今晚黑潮，港口宵禁，請勿出港。','重複。今晚黑潮。請勿出港。']},
+ {f:420,who:'鐵鯨船塢・卡德',ok:()=>depth<6500,lines:()=> depth<200?['這裡卡德。訊號清楚。','記得白潮結束前回來。','……別撈太重的東西，臂會斷。']
+   : depth<1000?['光線沒了吧？把探照開到二檔就好。','你的呼吸聲好大。慢一點。','我在聽。一直在聽。']
+   : depth<4000?['深度……兩千……訊號不太……','如果看到燈，別游過去。','……你剛剛有說話嗎？']
+   : ['……聽得到嗎……','回來。拜託。','（只剩他的呼吸聲）']},
+ {f:666,who:'？？？',ok:()=>depth>=1000,red:1,lines:['……你在找我嗎？','我一直都在下面。','你的燈好亮。關掉也沒關係，我會亮著。','好冷。靠近一點。']},
+ {f:703,who:'？？？',ok:()=>depth>=4000||haunted,red:1,lines:['回來。','回來。回來。','您回來了。','為什麼要往上？']},
+ {f:812,who:'摩斯電碼',ok:()=>true,morse:1,lines:['·－－·  ··  ·－·· ……','別……過……來……','（電碼斷斷續續，像是從很近的岸上發出來的）']}
+];
+let rIdx=0, rTimer=0, curSt=null;
+function garble(n){const g='▒░▓#%&＊＃＠'; let o=''; for(let i=0;i<n;i++) o+=Math.random()<.5?g[Math.floor(Math.random()*g.length)]:'·'; return o;}
+function tune(){
+  const f=+dial.value; $('rF').textContent=(f/100).toFixed(2);
+  let best=null, str=0; ST.forEach(st=>{const k=Math.max(0,1-Math.abs(f-st.f)/14); if(k>str){str=k;best=st;}});
+  const avail = best && best.ok(); const eff= avail?str:0;
+  [...$('rS').children].forEach((i,n)=>i.classList.toggle('on',eff>n*.2));
+  if(eff>.55){ if(curSt!==best){curSt=best; rIdx=0; showLine();} }
+  else { curSt=null; rSub.className='rsub noise'; rSub.textContent= eff>.15 ? garble(14) : '沙沙聲……'; }
+  audio.radioMix && audio.radioMix(radio.hidden?0:1-eff, radio.hidden?0:eff, curSt&&curSt.morse);
+}
+function showLine(){
+  clearTimeout(rTimer); if(!curSt) return;
+  const L=typeof curSt.lines==='function'?curSt.lines():curSt.lines;
+  rSub.className='rsub'+(curSt.red?' red':''); rSub.textContent='【'+curSt.who+'】'+L[rIdx%L.length]; rIdx++;
+  rTimer=setTimeout(showLine,3600);
+}
+dial.addEventListener('input',tune);
+function setRadio(open){radio.hidden=!open; rBtn.setAttribute('aria-pressed',open); if(open) tune(); else {clearTimeout(rTimer); curSt=null; audio.radioMix&&audio.radioMix(0,0);} }
+rBtn.addEventListener('click',()=>setRadio(radio.hidden));
+$('radioX').addEventListener('click',()=>setRadio(false));
+setInterval(()=>{ if(!radio.hidden) tune(); },1500);
+audio.radioMix=function(noise,voice,morse){
+  if(!this.ac||!this.on){ if(this.rn){this.rn.gain.value=0;this.rv.gain.value=0;} return; }
+  const ac=this.ac;
+  if(!this.rn){
+    const src=ac.createBufferSource(); const len=ac.sampleRate*2, b=ac.createBuffer(1,len,ac.sampleRate), d=b.getChannelData(0); for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
+    src.buffer=b; src.loop=true; const hp=ac.createBiquadFilter(); hp.type='bandpass'; hp.frequency.value=2200; hp.Q.value=.6;
+    this.rn=ac.createGain(); this.rn.gain.value=0; src.connect(hp); hp.connect(this.rn); this.rn.connect(this.master); src.start();
+    const v=ac.createBufferSource(); v.buffer=b; v.loop=true; const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=900; bp.Q.value=4;
+    const am=ac.createGain(); am.gain.value=0; const lfo=ac.createOscillator(); lfo.type='square'; lfo.frequency.value=5.5; const lg=ac.createGain(); lg.gain.value=.5; lfo.connect(lg); lg.connect(am.gain); lfo.start();
+    this.rv=ac.createGain(); this.rv.gain.value=0; v.connect(bp); bp.connect(am); am.connect(this.rv); this.rv.connect(this.master); v.start();
+    const mo=ac.createOscillator(); mo.frequency.value=720; this.rm=ac.createGain(); this.rm.gain.value=0; mo.connect(this.rm); this.rm.connect(this.master); mo.start();
+    this.lfo=lfo;
+  }
+  const t=ac.currentTime; this.rn.gain.setTargetAtTime(noise*.06,t,.1); this.rv.gain.setTargetAtTime(morse?0:voice*.08,t,.1);
+  this.lfo.frequency.setTargetAtTime(3+Math.random()*5,t,.3);
+  clearInterval(this.mt); this.rm.gain.setTargetAtTime(0,t,.02);
+  if(morse&&voice>.55){ const pat=[1,0,1,1,1,0,1,0,0,1,1,1,0,1,1,1,0,0,0]; let i=0; this.mt=setInterval(()=>{this.rm.gain.setTargetAtTime(pat[i++%pat.length]?.05:0,ac.currentTime,.005);},120); }
+};
+audio.chime=function(){const ac=this.ac,t=ac.currentTime; [1568,2093,2637].forEach((f,i)=>{const o=ac.createOscillator(); o.type='sine'; o.frequency.value=f; const g=ac.createGain(); g.gain.setValueAtTime(0,t+i*.07); g.gain.linearRampToValueAtTime(.06,t+i*.07+.01); g.gain.exponentialRampToValueAtTime(.0001,t+i*.07+1.2); o.connect(g); g.connect(this.master); g.connect(this.rev); o.start(t+i*.07); o.stop(t+i*.07+1.3);});};
+
+/* ---------- characters speak when you linger ---------- */
+const SAY={
+ cade:['……又在發呆？','下次下潛，無線電別關。','我把艙門的鎖換過了。從裡面打不開……開玩笑的。','回來的時候，第一個來船塢。'],
+ wallace:['看來你對我很好奇。','利息今天又多了一點。','你笑起來，很像一個人。','……別看那些鐘。'],
+ lophis:['你看見我了。','靠近一點，這裡很冷。','你的味道……好懷念。','我會一直為你亮著。永遠。永遠。永遠。'],
+ sepian:['請問您需要些什麼？','這杯茶是溫的，請慢用。','您的名字……還是先別告訴我比較好。','下次暗潮，您還會來嗎？'],
+ thalassar:['抬起頭來。','……這個角度，真像。','你想要什麼，我都給你。除了離開。','留下來。這是命令。']
+};
+document.querySelectorAll('.char[id]').forEach(c=>{
+  const lines=SAY[c.id]; if(!lines) return;
+  const b=document.createElement('div'); b.className='say'; b.setAttribute('aria-live','polite'); c.appendChild(b);
+  let n=0, t=0, hideT=0;
+  const next=()=>{b.textContent=lines[Math.min(n,lines.length-1)]; b.classList.toggle('l3',n>=lines.length-1); b.classList.add('show'); n++; clearTimeout(hideT);};
+  c.addEventListener('pointerenter',e=>{ if(e.pointerType!=='mouse') return; t=setTimeout(function step(){next(); t=setTimeout(step,2800);},1300); });
+  c.addEventListener('pointerleave',e=>{ if(e.pointerType!=='mouse') return; clearTimeout(t); hideT=setTimeout(()=>b.classList.remove('show'),600); });
+  c.addEventListener('click',e=>{ if(e.pointerType==='mouse') return; next(); hideT=setTimeout(()=>b.classList.remove('show'),3000); });
+  if(c.id==='lophis'){ const pt=c.querySelector('.portrait');
+    c.addEventListener('pointermove',e=>{const r=pt.getBoundingClientRect(); pt.style.setProperty('--lx2',((e.clientX-r.left)/r.width*100).toFixed(1)+'%'); pt.style.setProperty('--ly2',((e.clientY-r.top)/r.height*100).toFixed(1)+'%');});
+  }
+});
+
+
+/* ---------- intro: pre-dive checklist ---------- */
+(function(){
+  const intro=$('intro'), log=$('introLog'), cnt=$('icount'), btns=$('ibtns'), root=document.documentElement;
+  root.classList.add('lock');
+  const steps=[['艇殼耐久','100%'],['氧氣','4 小時'],['探照燈','正常'],['聲納','正常'],['無線電 CH-3','卡德在線'],['潮汐','白潮・可出港'],['深處反應','<span class="w">偵測到 1</span>']];
+  let i=0, done=false;
+  function line(){
+    if(done) return;
+    if(i<steps.length){const p=document.createElement('p'); p.innerHTML=steps[i][0]+'<span>'+steps[i][1]+'</span>'; if(steps[i][1].includes('class')) p.querySelector('span').className='w', p.querySelector('span').innerHTML='偵測到 1'; log.appendChild(p); i++; setTimeout(line,reduce?60:380);}
+    else { btns.classList.add('ready'); let n=3; (function c(){ if(done) return; cnt.textContent=n>0?n:'下潛'; if(n>0){n--; setTimeout(c,800);} })(); }
+  }
+  setTimeout(line,reduce?0:900);
+  function go(sound){
+    if(done) return; done=true;
+    if(sound) audio.toggle(true);
+    intro.classList.add('go'); root.classList.remove('lock');
+    if(!reduce) for(let k=0;k<70;k++) spawn(H*(.5+Math.random()*.6));
+    setTimeout(()=>{intro.remove(); flashLogo();},1400);
+  }
+  $('goSound').addEventListener('click',()=>go(true));
+  $('goMute').addEventListener('click',()=>go(false));
+  $('goSound').focus({preventScroll:true});
+})();
+
+/* ---------- lightbox ---------- */
+const lb=$('lb'),lbi=$('lbi'),lbp=$('lbp');
+document.querySelectorAll('.scene button').forEach(b=>b.addEventListener('click',()=>{
+  lbi.src=b.dataset.full; lbi.alt=b.querySelector('img').alt; lbp.textContent=b.closest('figure').querySelector('h3').firstChild.textContent;
+  if(lb.showModal) lb.showModal();
+}));
+
+document.querySelectorAll('.portrait.has').forEach(b=>b.addEventListener('click',()=>{
+  lbi.src=b.dataset.full; lbi.alt=b.dataset.name+' 全身立繪'; lbp.textContent=b.dataset.name; if(lb.showModal) lb.showModal();
+}));
+$('lbx').addEventListener('click',()=>lb.close());
+lb.addEventListener('click',e=>{if(e.target===lb) lb.close();});
+})();
+</script>
+
+</body>
+</html>
